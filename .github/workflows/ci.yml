@@ -21,7 +21,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      checks: write
 
     steps:
       - name: Checkout repository
@@ -47,15 +46,6 @@ jobs:
       - name: Run tests with coverage
         run: ./gradlew check --configuration-cache --build-cache
 
-      - name: Publish unit test report
-        uses: mikepenz/action-junit-report@v4
-        if: success() || failure()
-        with:
-          report_paths: "**/build/test-results/*/TEST-*.xml"
-          check_name: JUnit Test Report
-          detailed_summary: true
-          include_passed: true
-
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
         if: success() || failure()
@@ -68,7 +58,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      checks: write
 
     steps:
       - name: Checkout repository
@@ -88,15 +77,6 @@ jobs:
       - name: Run gametests
         timeout-minutes: 10
         run: ./gradlew runGametest --no-daemon --stacktrace
-
-      - name: Publish gametest report
-        uses: mikepenz/action-junit-report@v4
-        if: success() || failure()
-        with:
-          report_paths: build/gametest-results.xml
-          check_name: Gametest Report
-          detailed_summary: true
-          include_passed: true
 
       - name: Upload gametest logs on failure
         if: failure()
