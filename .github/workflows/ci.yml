@@ -78,6 +78,10 @@ jobs:
         timeout-minutes: 10
         run: ./gradlew runGametest --no-daemon --stacktrace
 
+      - name: Show gametest failures
+        if: failure()
+        run: python3 .github/scripts/gametest-failures.py
+
       - name: Upload gametest logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
