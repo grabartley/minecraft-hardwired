@@ -54,10 +54,6 @@ public abstract class FuelledSourceBlockEntity extends SourceBlockEntity impleme
     int before = charge;
     charge = Math.max(next, 0);
     markDirty();
-    chargeChanged(before);
-  }
-
-  private void chargeChanged(int before) {
     showLevel();
     if (CellRules.crossesEmpty(before, charge)) {
       recountGrid();
@@ -114,10 +110,8 @@ public abstract class FuelledSourceBlockEntity extends SourceBlockEntity impleme
   @Override
   protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
     super.readNbt(nbt, registries);
-    int before = charge;
     charge = Math.max(nbt.getInt(CHARGE), 0);
     part = nbt.getDouble(PART);
-    chargeChanged(before);
   }
 
   @Override
