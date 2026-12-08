@@ -257,15 +257,24 @@ public class LiftGameTest implements FabricGameTest {
   public void aGeneratorGivenChargeByDataRunningDryMidRideStopsThenLowers(TestContext context) {
     FuelledSourceBlockEntity generator = build(context, ModBlocks.REDSTONE_GENERATOR, 0);
     setChargeByData(context, generator, 1);
-    expectDryGeneratorStopsTheRide(context, generator, -1);
+    expectDryGeneratorStopsTheRide(context, generator, new long[] {-1});
   }
 
   @GameTest(templateName = SHAFT, batchId = BURN_BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aGeneratorEmptiedByDataMidRideStopsThenLowers(TestContext context) {
     FuelledSourceBlockEntity generator = build(context, ModBlocks.REDSTONE_GENERATOR, FULL_CHARGE);
-    int emptyTick = DRY_RIDE_TICK + EMPTIED_INTO_RIDE_TICKS;
-    context.runAtTick(emptyTick, () -> setChargeByData(context, generator, 0));
-    expectDryGeneratorStopsTheRide(context, generator, emptyTick);
+    long[] dataTick = {-1};
+    context.runAtEveryTick(
+        () -> {
+          if (dataTick[0] < 0
+              && context.getTick() >= DRY_RIDE_TICK + EMPTIED_INTO_RIDE_TICKS
+              && context.getWorld().getTime() % SharedConstants.TICKS_PER_SECOND
+                  == TICKS_PAST_BURN_BEAT) {
+            dataTick[0] = context.getTick();
+            setChargeByData(context, generator, 0);
+          }
+        });
+    expectDryGeneratorStopsTheRide(context, generator, dataTick);
   }
 
   private static void setChargeByData(
@@ -278,7 +287,7 @@ public class LiftGameTest implements FabricGameTest {
   }
 
   private static void expectDryGeneratorStopsTheRide(
-      TestContext context, FuelledSourceBlockEntity generator, int dataTick) {
+      TestContext context, FuelledSourceBlockEntity generator, long[] dataTick) {
     ConnectedTestPlayer rider = riderFrom(context, LOW);
     double[] lowest = {generator.exactCharge()};
     double[] previous = {generator.exactCharge()};
@@ -291,7 +300,7 @@ public class LiftGameTest implements FabricGameTest {
     context.runAtEveryTick(
         () -> {
           double charge = generator.exactCharge();
-          if (context.getTick() != dataTick) {
+          if (context.getTick() != dataTick[0]) {
             burnStep[0] = Math.max(burnStep[0], previous[0] - charge);
           }
           previous[0] = charge;
@@ -324,8 +333,8 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           context.assertTrue(stoppedTick[0] >= 0, "a dry generator stops the car");
           context.assertTrue(
-              stoppedTick[0] - emptyAt[0] <= SharedConstants.TICKS_PER_SECOND,
-              "stopped within a second of running dry: empty at "
+              stoppedTick[0] - emptyAt[0] <= STOP_AFTER_EMPTY_TICKS,
+              "stopped at once on running dry: empty at "
                   + emptyAt[0]
                   + ", stopped at "
                   + stoppedTick[0]);
