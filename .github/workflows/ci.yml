@@ -75,8 +75,13 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Run gametests
+        id: gametests
         timeout-minutes: 10
         run: ./gradlew runGametest --no-daemon --stacktrace
+
+      - name: Show gametest failures
+        if: failure() && steps.gametests.outcome == 'failure'
+        run: python3 .github/scripts/gametest-failures.py
 
       - name: Upload gametest logs on failure
         if: failure()
