@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
-      checks: write
       pull-requests: write
       issues: write
 
@@ -65,19 +64,6 @@ jobs:
 
       - name: Dedicated server smoke boot
         run: .github/scripts/server-smoke-boot.sh
-
-      - name: Publish unit test report
-        uses: mikepenz/action-junit-report@v4
-        if: success() || failure()
-        with:
-          report_paths: |
-            **/build/test-results/*/TEST-*.xml
-            build/gametest-results.xml
-          check_name: |
-            JUnit Test Report
-            Gametest Report
-          detailed_summary: true
-          include_passed: true
 
       - name: Upload gametest and server smoke logs on failure
         if: failure()
