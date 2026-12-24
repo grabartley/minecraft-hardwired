@@ -128,7 +128,7 @@ Want to add your language? Copy [`en_us.json`](src/main/resources/assets/hardwir
 
 ## Documentation
 
-How every part of the mod is meant to work is written down in the [product requirements](docs/prd.md). How it is built is in the [engineering standards](docs/standards.md) and the [decision records](docs/adr/README.md).
+How every part of the mod is meant to work is written down in the [product requirements](docs/prd.md). How it is built is in the [engineering standards](https://github.com/grabartley/grabartley-plugins/blob/main/plugins/minecraft-modding/standards.md) and the [decision records](docs/adr/README.md).
 
 ## Credits
 

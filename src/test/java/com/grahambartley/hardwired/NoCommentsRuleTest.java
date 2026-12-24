@@ -33,7 +33,8 @@ class NoCommentsRuleTest {
   private static final String CONFIG = "config/checkstyle/checkstyle.xml";
   private static final String FIXTURE = "/comment-gate/CommentGateFixture.java.txt";
   private static final String RULE_ID = "NoComments";
-  private static final String STANDARD = "docs/standards.md";
+  private static final String STANDARD =
+      "https://github.com/grabartley/grabartley-plugins/blob/main/plugins/minecraft-modding/standards.md";
 
   private static final List<Arguments> COMMENTS =
       List.of(
