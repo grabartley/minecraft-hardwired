@@ -6,7 +6,7 @@ This document says what Hardwired is: what a player can do with it, who may do w
 
 It holds no status. Nothing here says whether a requirement is built, in progress or waiting. Progress lives on the project board.
 
-It changes only when a requirement changes or turns out to be unclear. The reasoning behind architectural choices lives in the decision records in [`docs/adr/`](adr/). The engineering baseline lives in [`docs/standards.md`](standards.md). Numbers in this document are starting values, to be tuned in play and then held as requirements.
+It changes only when a requirement changes or turns out to be unclear. The reasoning behind architectural choices lives in the decision records in [`docs/adr/`](adr/). The engineering baseline lives in the [shared mod standards](https://github.com/grabartley/grabartley-plugins/blob/main/plugins/minecraft-modding/standards.md). Numbers in this document are starting values, to be tuned in play and then held as requirements.
 
 ## 1. Product Summary
 
@@ -753,5 +753,5 @@ There is no singleplayer mode in this mod. A single-player world is an integrate
 - **Progress:** the project board. This document holds no status.
 - **Acceptance criteria:** each requirement's owning issue. This document does not repeat them.
 - **Reasoning:** the decision records in [`docs/adr/`](adr/).
-- **Engineering standards:** [`docs/standards.md`](standards.md).
+- **Engineering standards:** the [shared mod standards](https://github.com/grabartley/grabartley-plugins/blob/main/plugins/minecraft-modding/standards.md).
 - **Player-facing summary:** the [README](../README.md).

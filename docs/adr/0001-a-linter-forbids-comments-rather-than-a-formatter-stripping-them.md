@@ -2,7 +2,7 @@
 
 ## Context
 
-The standards in [`../standards.md`](../standards.md) say the source carries no comments. A rule that relies on memory does not hold, so the build has to enforce it.
+The [shared mod standards](https://github.com/grabartley/grabartley-plugins/blob/main/plugins/minecraft-modding/standards.md) say the source carries no comments. A rule that relies on memory does not hold, so the build has to enforce it.
 
 ## Decision
 
