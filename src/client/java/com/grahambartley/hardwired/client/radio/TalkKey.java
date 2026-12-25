@@ -1,6 +1,9 @@
 package com.grahambartley.hardwired.client.radio;
 
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import com.grahambartley.hardwired.screen.BroadcastDeskScreen;
+import com.grahambartley.hardwired.screen.DialScreen;
+import com.grahambartley.shared.controls.client.Conditions;
+import com.grahambartley.shared.controls.client.Controls;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
@@ -13,12 +16,14 @@ public final class TalkKey {
 
   public static void register() {
     binding =
-        KeyBindingHelper.registerKeyBinding(
+        Controls.register(
             new KeyBinding(
                 "key.hardwired.talk",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_V,
-                "key.categories.hardwired"));
+                "key.categories.hardwired"),
+            Conditions.anyOf(
+                Conditions.screen(BroadcastDeskScreen.class), Conditions.screen(DialScreen.class)));
   }
 
   public static boolean matches(int keyCode, int scanCode) {
