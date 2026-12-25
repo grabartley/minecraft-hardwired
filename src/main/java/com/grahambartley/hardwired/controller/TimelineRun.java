@@ -62,7 +62,7 @@ public final class TimelineRun {
     return pending;
   }
 
-  public int reverseLeft() {
+  int reverseLeft() {
     return reverseLeft;
   }
 

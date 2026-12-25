@@ -32,15 +32,17 @@ public final class PowerSounds {
   private static final int MOST_LOOPS = 8;
   private static final int SOLAR_TICK_GAP = 60;
   private static final float SOLAR_TICK_VOLUME = 0.05F;
-
-  private static final Set<SourceBlockEntity> SOURCES = new HashSet<>();
-  private static final Map<SourceBlockEntity, LoopSound> LOOPS = new HashMap<>();
   private static final float LOWEST_PITCH = 0.7F;
   private static final float PITCH_RISE = 0.9F;
   private static final float QUIETEST_LOOP = 0.04F;
   private static final float LOOP_RISE = 0.08F;
   private static final float LOUDEST_HUM = 0.1F;
   private static final float PERCENT = 100F;
+
+  private static final Set<SourceBlockEntity> SOURCES = new HashSet<>();
+  private static final Map<SourceBlockEntity, LoopSound> LOOPS = new HashMap<>();
+  private static volatile int humLoad;
+  private static HumSound hum;
 
   private static final class LoopSound extends MovingSoundInstance {
     private static final float FADE = 0.06F;
@@ -111,9 +113,6 @@ public final class PowerSounds {
       }
     }
   }
-
-  private static volatile int humLoad;
-  private static HumSound hum;
 
   private PowerSounds() {}
 

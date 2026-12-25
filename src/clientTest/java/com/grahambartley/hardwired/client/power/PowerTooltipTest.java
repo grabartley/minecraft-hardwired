@@ -2,30 +2,24 @@ package com.grahambartley.hardwired.client.power;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.config.PowerLoads;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import java.util.Optional;
 import java.util.stream.Stream;
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class PowerTooltipTest {
 
   private static final String GIVES = "tooltip.hardwired.gives_power";
   private static final String DRAWS = "tooltip.hardwired.draws_power";
-
-  @BeforeAll
-  static void bootstrap() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
-  }
 
   private static Stream<Arguments> labels() {
     return Stream.of(

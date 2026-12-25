@@ -16,7 +16,6 @@ import com.grahambartley.hardwired.light.Glow;
 import com.grahambartley.hardwired.network.JunctionSetPayload;
 import com.grahambartley.hardwired.network.PanelActionPayload;
 import com.grahambartley.hardwired.network.ServerConfigPayloads.EditServerConfigC2SPayload;
-import com.grahambartley.hardwired.network.handler.ServerConfigNetworkHandler;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModComponents;
 import com.grahambartley.hardwired.server.ServerConfigService;
@@ -447,7 +446,7 @@ public class DeviceGameTest implements FabricGameTest {
     int syncsBefore = operator.configSyncs();
     HardwiredConfig refused =
         before.withRadio(before.radio().withTowerMinMasts(before.radio().towerMaxMasts() + 1));
-    ServerConfigNetworkHandler.handleEditServerConfig(
+    ServerConfigService.edit(
         new EditServerConfigC2SPayload(refused),
         new ServerPlayNetworking.Context() {
           @Override

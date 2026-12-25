@@ -29,9 +29,11 @@ public final class RadioMastBlock extends Block implements WireDevice {
 
   private static final int FOOT = 0;
   private static final int SLIM = 4;
-  private static final int FOOT_INSET = 1;
+
   public static final IntProperty TIER = IntProperty.of("tier", FOOT, SLIM);
   public static final BooleanProperty SEAT = BooleanProperty.of("seat");
+
+  private static final int FOOT_INSET = 1;
   private static final int FULL = 16;
   private static final VoxelShape[] SHAPES = shapes();
 

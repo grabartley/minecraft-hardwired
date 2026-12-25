@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
@@ -18,13 +20,43 @@ final class ConfigRows {
   private final boolean canEdit;
   private final TextRenderer textRenderer;
 
+  private static final class SectionHeader extends ClickableWidget {
+    private static final int COLOR = 0xFFD27F;
+
+    private final TextRenderer textRenderer;
+
+    SectionHeader(
+        final int width, final int height, final Text message, final TextRenderer textRenderer) {
+      super(0, 0, width, height, message);
+      this.textRenderer = textRenderer;
+      this.active = false;
+    }
+
+    @Override
+    protected void renderWidget(
+        final DrawContext context, final int mouseX, final int mouseY, final float delta) {
+      PanelText.shadowed(
+          context,
+          textRenderer,
+          this.getMessage(),
+          this.getX(),
+          this.getX() + this.getWidth(),
+          this.getY() + 2,
+          COLOR,
+          PanelText.Align.CENTER);
+    }
+
+    @Override
+    protected void appendClickableNarrations(final NarrationMessageBuilder builder) {}
+  }
+
   ConfigRows(final boolean canEdit, final TextRenderer textRenderer) {
     this.canEdit = canEdit;
     this.textRenderer = textRenderer;
   }
 
   ClickableWidget header(final String key) {
-    return new ConfigSectionHeader(
+    return new SectionHeader(
         CONTENT_WIDTH, HEADER_HEIGHT, Text.translatable(key), this.textRenderer);
   }
 

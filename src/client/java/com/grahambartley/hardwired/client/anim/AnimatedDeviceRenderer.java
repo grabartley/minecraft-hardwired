@@ -30,6 +30,8 @@ public final class AnimatedDeviceRenderer<T extends BlockEntity> implements Bloc
   private static final float SETTLE = 0.04F;
   private static final Map<BlockEntity, Phase> PHASES = new WeakHashMap<>();
 
+  private final BlockModelRenderer models;
+
   record Turn(int x, int y) {
     private static final int NO_TURN = 0;
     private static final int WALL = 90;
@@ -81,8 +83,6 @@ public final class AnimatedDeviceRenderer<T extends BlockEntity> implements Bloc
       return seconds;
     }
   }
-
-  private final BlockModelRenderer models;
 
   public AnimatedDeviceRenderer(BlockEntityRendererFactory.Context context) {
     this.models = context.getRenderManager().getModelRenderer();

@@ -32,6 +32,27 @@ public final class PoleActions {
 
   private PoleActions() {}
 
+  public static ActionResult onUseBlock(
+      PlayerEntity player, World world, Hand hand, BlockHitResult hit) {
+    BlockPos pos = hit.getBlockPos();
+    if (!TelephonePoleBlock.isPole(world.getBlockState(pos))) {
+      return ActionResult.PASS;
+    }
+    ItemStack held = player.getStackInHand(hand);
+    boolean stringing = held.getItem() instanceof WireItem && WireItem.canLay(player);
+    boolean waxing = held.isOf(Items.HONEYCOMB) && !WireItem.isHolding(player);
+    if (!stringing && !waxing) {
+      return ActionResult.PASS;
+    }
+    if (!(player instanceof ServerPlayerEntity server)) {
+      return stringing && TelephonePoleBlock.isTop(world, pos)
+          ? ActionResult.SUCCESS
+          : ActionResult.PASS;
+    }
+    boolean used = stringing ? use(server, pos, held) : wax(server, pos, held);
+    return used ? ActionResult.SUCCESS : ActionResult.PASS;
+  }
+
   public static boolean use(ServerPlayerEntity player, BlockPos pos, ItemStack held) {
     if (!(held.getItem() instanceof WireItem wire) || !player.canModifyBlocks()) {
       return false;
@@ -183,26 +204,5 @@ public final class PoleActions {
 
   private static void tell(ServerPlayerEntity player, String key) {
     player.sendMessage(Text.translatable(key), true);
-  }
-
-  public static ActionResult onUseBlock(
-      PlayerEntity player, World world, Hand hand, BlockHitResult hit) {
-    BlockPos pos = hit.getBlockPos();
-    if (!TelephonePoleBlock.isPole(world.getBlockState(pos))) {
-      return ActionResult.PASS;
-    }
-    ItemStack held = player.getStackInHand(hand);
-    boolean stringing = held.getItem() instanceof WireItem && WireItem.canLay(player);
-    boolean waxing = held.isOf(Items.HONEYCOMB) && !WireItem.isHolding(player);
-    if (!stringing && !waxing) {
-      return ActionResult.PASS;
-    }
-    if (!(player instanceof ServerPlayerEntity server)) {
-      return stringing && TelephonePoleBlock.isTop(world, pos)
-          ? ActionResult.SUCCESS
-          : ActionResult.PASS;
-    }
-    boolean used = stringing ? use(server, pos, held) : wax(server, pos, held);
-    return used ? ActionResult.SUCCESS : ActionResult.PASS;
   }
 }

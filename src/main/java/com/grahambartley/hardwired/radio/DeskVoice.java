@@ -8,6 +8,7 @@ import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.network.VoiceFramePayload;
 import com.grahambartley.hardwired.radio.StreamPicker.Candidate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 public final class DeskVoice {
 
@@ -58,11 +60,14 @@ public final class DeskVoice {
       return List.of();
     }
     return world.getPlayers(
-        listener ->
-            listener != speaker
-                && tuned.stream()
-                    .map(device -> Candidate.of(device, listener.getPos(), settings))
-                    .anyMatch(Candidate::isHeard));
+        listener -> listener != speaker && hearsAny(tuned, listener.getPos(), settings));
+  }
+
+  static boolean hearsAny(
+      Collection<SoundingBlockEntity> devices, Vec3d listener, RadioSettings settings) {
+    return devices.stream()
+        .map(device -> Candidate.of(device, listener, settings))
+        .anyMatch(Candidate::isHeard);
   }
 
   public static void beat(ServerWorld world, BroadcastDeskBlockEntity desk) {

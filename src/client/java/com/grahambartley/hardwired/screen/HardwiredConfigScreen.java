@@ -17,7 +17,6 @@ import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 
 public final class HardwiredConfigScreen extends Screen {
-
   private static final int ROW_HEIGHT = 24;
   private static final int DONE_CANCEL_WIDTH = 97;
   private static final int DONE_CANCEL_GAP = 6;

@@ -24,6 +24,11 @@ final class GlowTracker {
   private static final int CHECK_TICKS = 5;
   private static final int REBUILD_TICKS = 20;
 
+  private final BuildSlot<GlowMesh> slot = new BuildSlot<>(GlowMesh.EMPTY);
+  private final GlowClock clock = new GlowClock(CHECK_TICKS, REBUILD_TICKS);
+  private List<Glow> shown = List.of();
+  private ClientWorld world;
+
   static final class BuildSlot<T> {
     private final T empty;
     private T current;
@@ -55,11 +60,6 @@ final class GlowTracker {
       pending = null;
     }
   }
-
-  private final BuildSlot<GlowMesh> slot = new BuildSlot<>(GlowMesh.EMPTY);
-  private final GlowClock clock = new GlowClock(CHECK_TICKS, REBUILD_TICKS);
-  private List<Glow> shown = List.of();
-  private ClientWorld world;
 
   GlowMesh mesh(ClientWorld current, BlockPos center) {
     if (current != world) {
