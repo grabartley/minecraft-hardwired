@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "hardwired_gametest",
+  "version": "${version}",
+  "name": "Hardwired Gametests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.grahambartley.hardwired.gametest.HardwiredBootGameTest",
+      "com.grahambartley.hardwired.gametest.WireGameTest",
+      "com.grahambartley.hardwired.gametest.WireEdgeGameTest",
+      "com.grahambartley.hardwired.gametest.PowerGridGameTest",
+      "com.grahambartley.hardwired.gametest.PowerStopGameTest",
+      "com.grahambartley.hardwired.gametest.AdvancementTriggerGameTest",
+      "com.grahambartley.hardwired.gametest.DeviceGameTest",
+      "com.grahambartley.hardwired.gametest.WireSealGameTest",
+      "com.grahambartley.hardwired.gametest.ControllerGameTest",
+      "com.grahambartley.hardwired.gametest.MainPanelGameTest",
+      "com.grahambartley.hardwired.gametest.CircuitGameTest",
+      "com.grahambartley.hardwired.gametest.CircuitBoardGameTest",
+      "com.grahambartley.hardwired.gametest.PowerGameTest",
+      "com.grahambartley.hardwired.gametest.VoiceGameTest",
+      "com.grahambartley.hardwired.gametest.ElectronicsGameTest",
+      "com.grahambartley.hardwired.gametest.LiftGameTest",
+      "com.grahambartley.hardwired.gametest.LiftGateGameTest",
+      "com.grahambartley.hardwired.gametest.LargeLiftGameTest",
+      "com.grahambartley.hardwired.gametest.RadioGameTest",
+      "com.grahambartley.hardwired.gametest.BroadcastDeskGameTest",
+      "com.grahambartley.hardwired.gametest.TelephoneGameTest",
+      "com.grahambartley.hardwired.gametest.PhoneBoxGameTest",
+      "com.grahambartley.hardwired.gametest.PoleGameTest"
+    ]
+  },
+  "depends": {
+    "hardwired": "*"
+  }
+}

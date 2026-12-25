@@ -6,7 +6,7 @@ The [shared mod standards](https://github.com/grabartley/grabartley-plugins/blob
 
 ## Decision
 
-A Checkstyle `MatchXpath` rule over the parsed comment nodes fails the build at `file:line` on any comment in any Java source set. It reports and never edits source. `NoCommentsRuleTest` runs the rule against a fixture of every comment form and every comment-like string, so the gate cannot quietly stop working.
+A Checkstyle `MatchXpath` rule over the parsed comment nodes fails the build at `file:line` on any comment in any Java source set. It reports and never edits source. The rule comes from the shared build plugin in [minecraft-shared](https://github.com/grabartley/minecraft-shared), whose own test runs it against a fixture of every comment form and every comment-like string, so the gate cannot quietly stop working.
 
 Build scripts and property files are outside the rule and may keep their comments.
 

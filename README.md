@@ -113,10 +113,10 @@ Any player can use `/hardwired` to list the settings. Every other `/hardwired` c
 
 Minecraft `1.21.1` on Java `21`.
 
-| Mod           | Version            |
-|---------------|--------------------|
-| Fabric Loader | `>=0.16.5`         |
-| Fabric API    | `>=0.107.0+1.21.1` |
+| Mod           | Version             |
+|---------------|---------------------|
+| Fabric Loader | `>=0.20.1`          |
+| Fabric API    | `>=0.116.19+1.21.1` |
 
 </details>
 
