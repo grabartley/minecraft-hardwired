@@ -5,10 +5,8 @@ import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.controller.ControllerProgram;
 import com.grahambartley.hardwired.controller.ControllerWiring;
 import com.grahambartley.hardwired.controller.Timeline;
-import com.grahambartley.hardwired.controller.TimelineInputs;
 import com.grahambartley.hardwired.controller.TimelineOrder;
 import com.grahambartley.hardwired.controller.TimelineRun;
-import com.grahambartley.hardwired.controller.TimelineRunNbt;
 import com.grahambartley.hardwired.registry.ModBlockEntities;
 import com.grahambartley.hardwired.registry.ModComponents;
 import com.grahambartley.hardwired.wire.Hue;
@@ -79,7 +77,7 @@ public final class ControllerBlockEntity extends BlockEntity {
     boolean open = engine.isOn(pos, wiring.open());
     boolean close = engine.isOn(pos, wiring.close());
     TimelineOrder order =
-        TimelineInputs.orderFor(wiring.readsOneColour(), openOn, closeOn, open, close);
+        TimelineRun.orderFor(wiring.readsOneColour(), openOn, closeOn, open, close);
     if (open != openOn || close != closeOn) {
       openOn = open;
       closeOn = close;
@@ -177,7 +175,7 @@ public final class ControllerBlockEntity extends BlockEntity {
   protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
     super.writeNbt(nbt, registries);
     nbt.put(PROGRAM, ControllerProgram.CODEC.encodeStart(NbtOps.INSTANCE, program).getOrThrow());
-    nbt.put(RUN, TimelineRunNbt.write(run));
+    nbt.put(RUN, run.write());
     nbt.putBoolean(OPEN_ON, openOn);
     nbt.putBoolean(CLOSE_ON, closeOn);
   }
@@ -193,7 +191,7 @@ public final class ControllerBlockEntity extends BlockEntity {
                 .parse(NbtOps.INSTANCE, saved)
                 .resultOrPartial(Hardwired.LOGGER::error)
                 .orElse(ControllerProgram.DEFAULT);
-    run = TimelineRunNbt.read(nbt.getCompound(RUN), timeline());
+    run = TimelineRun.read(nbt.getCompound(RUN), timeline());
     openOn = nbt.getBoolean(OPEN_ON);
     closeOn = nbt.getBoolean(CLOSE_ON);
   }

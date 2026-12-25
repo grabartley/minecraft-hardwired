@@ -19,7 +19,6 @@ import com.grahambartley.hardwired.network.ServerConfigPayloads.EditServerConfig
 import com.grahambartley.hardwired.network.handler.ServerConfigNetworkHandler;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModComponents;
-import com.grahambartley.hardwired.server.ServerConfigEditPermission;
 import com.grahambartley.hardwired.server.ServerConfigService;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.LampLook;
@@ -395,7 +394,7 @@ public class DeviceGameTest implements FabricGameTest {
   public void onlyOperatorsEditSettings(TestContext context) {
     ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
     context.assertTrue(
-        ServerConfigEditPermission.canEdit(player, context.getWorld().getServer())
+        ServerConfigService.canEdit(player, context.getWorld().getServer())
             == player.hasPermissionLevel(2),
         "edit rights follow operator level on a dedicated server");
     context.complete();

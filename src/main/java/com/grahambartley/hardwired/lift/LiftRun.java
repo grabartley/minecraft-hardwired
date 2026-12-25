@@ -1,13 +1,16 @@
 package com.grahambartley.hardwired.lift;
 
 import com.grahambartley.hardwired.device.DeviceStatus;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.math.BlockPos;
 
 public final class LiftRun {
 
+  static final int MAX_CALLS = 64;
   private static final String PHASE = "phase";
   private static final String LEVEL = "level";
   private static final String FROM = "from";
@@ -22,7 +25,7 @@ public final class LiftRun {
   private static final String GATE_DELAY = "gate_delay";
   private static final String CLOSING = "closing";
 
-  private final LiftQueue queue = new LiftQueue();
+  private final Deque<Integer> calls = new ArrayDeque<>();
   private LiftPhase phase = LiftPhase.RESTING;
   private double level;
   private LiftTrip trip;
@@ -35,8 +38,20 @@ public final class LiftRun {
   private List<BlockPos> knownGates = List.of();
   private int serial;
 
-  public LiftQueue queue() {
-    return queue;
+  boolean addCall(int floor) {
+    if (calls.size() >= MAX_CALLS || calls.contains(floor)) {
+      return false;
+    }
+    calls.addLast(floor);
+    return true;
+  }
+
+  int takeCall() {
+    return calls.removeFirst();
+  }
+
+  List<Integer> calls() {
+    return List.copyOf(calls);
   }
 
   public LiftPhase phase() {
@@ -100,6 +115,18 @@ public final class LiftRun {
     return ticks + 1;
   }
 
+  boolean owes(int block) {
+    return block > blocksStarted;
+  }
+
+  public DeviceStatus demand(DeviceStatus power) {
+    return switch (phase) {
+      case MOVING -> DeviceStatus.RUNNING;
+      case STOPPED -> stopReason;
+      case RESTING, LOWERING -> power;
+    };
+  }
+
   public void startBlock(int block) {
     blocksStarted = block;
   }
@@ -109,7 +136,7 @@ public final class LiftRun {
     phase = LiftPhase.STOPPED;
     stopReason = reason;
     pause = pauseTicks;
-    queue.clear();
+    calls.clear();
     serial++;
   }
 
@@ -136,7 +163,7 @@ public final class LiftRun {
   }
 
   public boolean leavingNow() {
-    return pause == 0 && !queue.isEmpty();
+    return pause == 0 && !calls.isEmpty();
   }
 
   public boolean closing() {
@@ -176,7 +203,7 @@ public final class LiftRun {
     nbt.putInt(GATE_DELAY, gateDelay);
     nbt.putBoolean(CLOSING, closing);
     nbt.putString(REASON, stopReason.id());
-    nbt.putIntArray(CALLS, queue.toArray());
+    nbt.putIntArray(CALLS, calls.stream().mapToInt(Integer::intValue).toArray());
     nbt.putLongArray(GATES, knownGates.stream().mapToLong(BlockPos::asLong).toArray());
     if (trip != null) {
       nbt.putDouble(FROM, trip.fromLevel());
@@ -194,7 +221,8 @@ public final class LiftRun {
     gateDelay = nbt.getInt(GATE_DELAY);
     closing = nbt.getBoolean(CLOSING);
     stopReason = DeviceStatus.byId(nbt.getString(REASON), DeviceStatus.READY);
-    queue.load(nbt.getIntArray(CALLS));
+    calls.clear();
+    Arrays.stream(nbt.getIntArray(CALLS)).forEach(this::addCall);
     knownGates = Arrays.stream(nbt.getLongArray(GATES)).mapToObj(BlockPos::fromLong).toList();
     trip =
         phase.travelling() && nbt.contains(PACE)

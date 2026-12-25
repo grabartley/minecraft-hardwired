@@ -21,6 +21,11 @@ final class GlowField {
   private static final int CHANNELS = 4;
   private static final double CELL_CENTRE = 0.5D;
 
+  @FunctionalInterface
+  interface LightCost {
+    int cost(BlockPos from, Direction side);
+  }
+
   private final Predicate<BlockPos> solid;
   private final LightCost lightCost;
   private final Long2ObjectOpenHashMap<float[]> cells = new Long2ObjectOpenHashMap<>();

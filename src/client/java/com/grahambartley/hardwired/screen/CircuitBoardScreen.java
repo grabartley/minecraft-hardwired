@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.screen;
 
 import com.grahambartley.hardwired.block.CircuitBoardBlockEntity;
-import com.grahambartley.hardwired.circuit.Cost;
 import com.grahambartley.hardwired.circuit.Design;
 import com.grahambartley.hardwired.circuit.DesignText;
 import com.grahambartley.hardwired.circuit.Evaluator;
@@ -387,7 +386,7 @@ public final class CircuitBoardScreen extends Screen {
             "screen.hardwired.circuit.cost",
             design.parts().size(),
             settings.maxParts(),
-            Cost.redstone(design.parts().size(), settings.partsPerRedstone()));
+            settings.redstoneFor(design.parts().size()));
     PanelText.flat(
         context,
         textRenderer,
@@ -411,7 +410,8 @@ public final class CircuitBoardScreen extends Screen {
           pressedPin.output()
               ? layout.sourcePoint(design, pressedPin.node())
               : layout.sinkPoint(design, pressedPin.node(), pressedPin.pin());
-      painter.route(LineRoute.between(from, new Point(mouseX, mouseY), 2), PhosphorScreen.BRIGHT);
+      painter.route(
+          CircuitPainter.pointsBetween(from, new Point(mouseX, mouseY), 2), PhosphorScreen.BRIGHT);
     } else if (armed != null) {
       layout
           .cellAt(mouseX, mouseY)

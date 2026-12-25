@@ -1,11 +1,10 @@
 package com.grahambartley.hardwired.screen;
 
 import com.grahambartley.hardwired.config.ClientSettingsStore;
-import com.grahambartley.hardwired.config.ConfigRefusals;
 import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
 import com.grahambartley.hardwired.network.ServerConfigPayloads.EditServerConfigC2SPayload;
-import com.grahambartley.hardwired.server.ServerConfigEditPermission;
+import com.grahambartley.hardwired.server.ServerConfigService;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
@@ -18,6 +17,7 @@ import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 
 public final class HardwiredConfigScreen extends Screen {
+
   private static final int ROW_HEIGHT = 24;
   private static final int DONE_CANCEL_WIDTH = 97;
   private static final int DONE_CANCEL_GAP = 6;
@@ -83,7 +83,7 @@ public final class HardwiredConfigScreen extends Screen {
   private void showRefusal() {
     final Optional<Text> refusal =
         resolveAccess() == EditAccess.EDITABLE
-            ? ConfigRefusals.of(this.settings.config())
+            ? this.settings.config().radio().refusal()
             : Optional.empty();
     if (refusal.equals(this.shownRefusal)) {
       return;
@@ -146,8 +146,7 @@ public final class HardwiredConfigScreen extends Screen {
     final MinecraftClient client = MinecraftClient.getInstance();
     final ClientPlayerEntity player = client.player;
     return EditAccess.resolve(
-        player != null,
-        player != null && ServerConfigEditPermission.canEdit(player, client.getServer()));
+        player != null, player != null && ServerConfigService.canEdit(player, client.getServer()));
   }
 
   public enum EditAccess {

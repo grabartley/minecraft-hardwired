@@ -42,6 +42,7 @@ import net.minecraft.util.ItemActionResult;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
@@ -58,6 +59,8 @@ public final class PhoneBoxBlock extends HorizontalFacingBlock
   public static final BooleanProperty OPEN = Properties.OPEN;
   public static final BooleanProperty LIT = Properties.LIT;
   private static final int LAMP_LIGHT = 12;
+  private static final int STANDING_ROOM = 2;
+  private static final double DOOR_HALF = 0.5;
 
   public PhoneBoxBlock(Settings settings) {
     super(settings);
@@ -171,11 +174,11 @@ public final class PhoneBoxBlock extends HorizontalFacingBlock
   protected ActionResult onUse(
       BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
     BlockPos floor = floorOf(pos, state);
-    boolean inside = PhoneBoxReach.inside(player.getPos(), floor);
+    boolean inside = inside(player.getPos(), floor);
     Vec3d local = hit.getPos().subtract(Vec3d.of(pos));
     double depth = PhoneBoxShapes.depthFromDoor(local.x, local.z, state.get(FACING));
     if (world instanceof ServerWorld server && player instanceof ServerPlayerEntity serverPlayer) {
-      if (PhoneBoxReach.opensDoor(inside, depth)) {
+      if (opensDoor(inside, depth)) {
         swing(server, pos, state);
       } else {
         PhoneActions.use(serverPlayer, floor);
@@ -232,7 +235,7 @@ public final class PhoneBoxBlock extends HorizontalFacingBlock
 
   @Override
   public boolean usableBy(ServerPlayerEntity player, BlockPos phone, BlockState state) {
-    return PhoneBoxReach.inside(player.getPos(), phone);
+    return inside(player.getPos(), phone);
   }
 
   @Override
@@ -267,5 +270,16 @@ public final class PhoneBoxBlock extends HorizontalFacingBlock
   @Override
   public int load(ServerWorld world, BlockPos pos, BlockState state) {
     return loadWhenWired(world, pos, state);
+  }
+
+  static boolean inside(Vec3d feet, BlockPos floor) {
+    return MathHelper.floor(feet.x) == floor.getX()
+        && MathHelper.floor(feet.z) == floor.getZ()
+        && feet.y >= floor.getY()
+        && feet.y < floor.getY() + STANDING_ROOM;
+  }
+
+  static boolean opensDoor(boolean inside, double depthFromDoor) {
+    return !inside || depthFromDoor < DOOR_HALF;
   }
 }

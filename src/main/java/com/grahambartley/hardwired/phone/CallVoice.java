@@ -2,6 +2,7 @@ package com.grahambartley.hardwired.phone;
 
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.network.CallVoicePayload;
+import com.grahambartley.hardwired.radio.VoiceFormat;
 import com.grahambartley.hardwired.radio.VoiceRateLimit;
 import java.util.HashMap;
 import java.util.List;
@@ -31,7 +32,7 @@ public final class CallVoice {
     long phone = frame.phone().asLong();
     Optional<Call> call = Switchboard.of(player.getServerWorld()).callOf(phone);
     List<UUID> heard =
-        CallAudience.of(
+        audienceOf(
             call.map(Call::members).orElse(Map.of()),
             call.filter(Call::isConnected).isPresent(),
             phone,
@@ -52,5 +53,21 @@ public final class CallVoice {
 
   public static void forget(ServerPlayerEntity player) {
     LIMITS.remove(player.getUuid());
+  }
+
+  static List<UUID> audienceOf(
+      Map<Long, UUID> members,
+      boolean connected,
+      long phone,
+      UUID speaker,
+      boolean voiceCalls,
+      int frameBytes) {
+    if (!voiceCalls
+        || !connected
+        || !speaker.equals(members.get(phone))
+        || !VoiceFormat.frameFits(frameBytes)) {
+      return List.of();
+    }
+    return members.values().stream().filter(id -> !id.equals(speaker)).toList();
   }
 }

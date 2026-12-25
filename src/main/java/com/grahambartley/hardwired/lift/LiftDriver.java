@@ -69,7 +69,7 @@ public final class LiftDriver {
     if (run.closing()) {
       if (!run.pausing()) {
         run.endClosing();
-        depart(run.queue().poll());
+        depart(run.takeCall());
       }
       return;
     }
@@ -79,8 +79,8 @@ public final class LiftDriver {
       shaft.gateFacing((int) Math.round(run.level())).ifPresent(car::faceGate);
       showDial();
     }
-    if (!run.pausing() && !run.queue().isEmpty()) {
-      closeThenLeave(run.queue().toArray()[0]);
+    if (!run.pausing() && !run.calls().isEmpty()) {
+      closeThenLeave(run.calls().getFirst());
     }
   }
 
@@ -95,9 +95,9 @@ public final class LiftDriver {
 
   private void closeThenLeave(int level) {
     if (run.level() == level) {
-      arrive(run.queue().poll());
+      arrive(run.takeCall());
     } else if (refusal(level) != null) {
-      depart(run.queue().poll());
+      depart(run.takeCall());
     } else {
       shaft.showGates(route(), run.level(), false);
       run.beginClosing(GATE_CLOSE_TICKS);
@@ -139,7 +139,7 @@ public final class LiftDriver {
     }
     LiftTrip trip = run.trip();
     int started = trip.blocksStartedBy(run.ticksAhead());
-    if (LiftCharge.owes(started, run.blocksStarted()) && !enterBlock(trip, started)) {
+    if (run.owes(started) && !enterBlock(trip, started)) {
       return;
     }
     List<ServerPlayerEntity> riders = LiftRiders.aboard(car);
@@ -251,11 +251,11 @@ public final class LiftDriver {
   }
 
   public void call(int level) {
-    run.queue().add(level);
+    run.addCall(level);
   }
 
   public void goNow(int level) {
-    if (run.queue().add(level) && run.queue().toArray().length == 1) {
+    if (run.addCall(level) && run.calls().size() == 1) {
       run.clearPause();
     }
   }

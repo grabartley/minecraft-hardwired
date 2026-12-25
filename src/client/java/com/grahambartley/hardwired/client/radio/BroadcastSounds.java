@@ -9,8 +9,6 @@ import com.grahambartley.hardwired.network.VoiceFramePayload;
 import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.SongClock;
 import com.grahambartley.hardwired.radio.StreamPicker;
-import com.grahambartley.hardwired.radio.StreamShare;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -40,6 +38,10 @@ public final class BroadcastSounds {
 
   private static final Set<SoundingBlockEntity> DEVICES = new HashSet<>();
   private static final Map<SoundingBlockEntity, Playing> PLAYING = new HashMap<>();
+
+  record Wants<T>(T device, boolean voice, boolean song) {}
+
+  record Granted<T>(Set<T> voices, Set<T> songs) {}
 
   private record Playing(
       BroadcastSoundInstance sound, Identifier song, long songStart, long retryAt) {
@@ -95,8 +97,8 @@ public final class BroadcastSounds {
     }
     Vec3d listener = client.gameRenderer.getCamera().getPos();
     boolean audible = client.options.getSoundVolume(SoundCategory.RECORDS) > 0;
-    StreamShare.Granted<SoundingBlockEntity> granted =
-        StreamShare.share(
+    Granted<SoundingBlockEntity> granted =
+        share(
             wantsOf(heardFrom(client, listener)),
             StreamPicker.MOST_STREAMS - CallVoiceSounds.playing());
     Iterator<Map.Entry<SoundingBlockEntity, Playing>> playing = PLAYING.entrySet().iterator();
@@ -114,29 +116,22 @@ public final class BroadcastSounds {
     StaticSounds.tick(client, DEVICES, listener, audible);
   }
 
-  private static List<StreamShare.Wants<SoundingBlockEntity>> wantsOf(
-      List<SoundingBlockEntity> nearestFirst) {
+  private static List<Wants<SoundingBlockEntity>> wantsOf(List<SoundingBlockEntity> nearestFirst) {
     return nearestFirst.stream()
-        .map(
-            device ->
-                new StreamShare.Wants<>(
-                    device, VoiceFeed.onAir(device.station()), device.sounding()))
+        .map(device -> new Wants<>(device, VoiceFeed.onAir(device.station()), device.sounding()))
         .toList();
   }
 
   private static List<SoundingBlockEntity> heardFrom(MinecraftClient client, Vec3d listener) {
     RadioSettings settings = SyncedServerConfig.get().radio();
-    List<StreamPicker.Candidate<SoundingBlockEntity>> candidates = new ArrayList<>();
-    for (SoundingBlockEntity device : DEVICES) {
-      if (device.getWorld() == client.world && device.status() == DeviceStatus.RUNNING) {
-        candidates.add(
-            new StreamPicker.Candidate<>(
-                device,
-                Vec3d.ofCenter(device.getPos()).distanceTo(listener),
-                device.hearing(settings)));
-      }
-    }
-    return StreamPicker.nearest(candidates, candidates.size());
+    return StreamPicker.nearest(
+        DEVICES.stream()
+            .filter(
+                device ->
+                    device.getWorld() == client.world && device.status() == DeviceStatus.RUNNING)
+            .map(device -> StreamPicker.Candidate.of(device, listener, settings))
+            .toList(),
+        DEVICES.size());
   }
 
   private static void keepPlaying(MinecraftClient client, SoundingBlockEntity device) {
@@ -183,5 +178,21 @@ public final class BroadcastSounds {
             songs ->
                 songs.getOrEmpty(
                     RegistryKey.of(RegistryKeys.JUKEBOX_SONG, Objects.requireNonNull(id))));
+  }
+
+  static <T> Granted<T> share(List<Wants<T>> nearestFirst, int limit) {
+    Set<T> voices = new HashSet<>();
+    Set<T> songs = new HashSet<>();
+    for (Wants<T> wants : nearestFirst) {
+      if (wants.voice() && voices.size() < limit) {
+        voices.add(wants.device());
+      }
+    }
+    for (Wants<T> wants : nearestFirst) {
+      if (wants.song() && voices.size() + songs.size() < limit) {
+        songs.add(wants.device());
+      }
+    }
+    return new Granted<>(voices, songs);
   }
 }

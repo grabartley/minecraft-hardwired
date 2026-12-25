@@ -1,21 +1,25 @@
 package com.grahambartley.hardwired.server;
 
 import com.grahambartley.hardwired.Hardwired;
-import com.grahambartley.hardwired.config.ConfigPaths;
 import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.network.ServerConfigPayloads.SyncServerConfigS2CPayload;
 import com.grahambartley.hardwired.wire.WireEngine;
 import java.nio.file.Path;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.world.level.storage.LevelStorage;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class ServerConfigService {
+
   public static final int OP_PERMISSION_LEVEL = 2;
+  private static final String CONFIG_FOLDER = "hardwired";
+  private static final String CONFIG_FILE = "server-config.json";
 
   private static final Logger LOGGER = LoggerFactory.getLogger(ServerConfigService.class);
 
@@ -38,8 +42,7 @@ public final class ServerConfigService {
   }
 
   private static void loadFromPath(final Path worldRoot) {
-    final ConfigPaths paths = new ConfigPaths(worldRoot);
-    Hardwired.SERVER_CONFIG = HardwiredConfig.loadOrCreate(paths.getServerConfigPath());
+    Hardwired.SERVER_CONFIG = HardwiredConfig.loadOrCreate(configPath(worldRoot));
     LOGGER.info("Hardwired server config loaded for {}", worldRoot.getFileName());
   }
 
@@ -47,8 +50,7 @@ public final class ServerConfigService {
     if (server == null || updated == null) {
       return false;
     }
-    final ConfigPaths paths = new ConfigPaths(worldRoot(server));
-    if (!HardwiredConfig.save(paths.getServerConfigPath(), updated)) {
+    if (!HardwiredConfig.save(configPath(worldRoot(server)), updated)) {
       return false;
     }
     Hardwired.SERVER_CONFIG = updated;
@@ -71,7 +73,16 @@ public final class ServerConfigService {
     }
   }
 
+  static Path configPath(final Path worldRoot) {
+    return worldRoot.resolve(CONFIG_FOLDER).resolve(CONFIG_FILE);
+  }
+
   private static Path worldRoot(final MinecraftServer server) {
     return server.getSavePath(WorldSavePath.ROOT).normalize();
+  }
+
+  public static boolean canEdit(final PlayerEntity player, @Nullable final MinecraftServer server) {
+    return player.hasPermissionLevel(OP_PERMISSION_LEVEL)
+        || (server != null && server.isHost(player.getGameProfile()));
   }
 }

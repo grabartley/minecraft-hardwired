@@ -67,7 +67,7 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
   }
 
   public static BlockPos panelOf(BlockPos pos, BlockState state) {
-    return DeskLayout.panelOf(state.get(PART), state.get(FACING), pos);
+    return DeskPart.panelOf(state.get(PART), state.get(FACING), pos);
   }
 
   @Override
@@ -87,11 +87,11 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
 
   @Override
   public BlockState getPlacementState(ItemPlacementContext context) {
-    Direction facing = DeskLayout.facingFor(context.getHorizontalPlayerFacing());
+    Direction facing = DeskPart.facingFor(context.getHorizontalPlayerFacing());
     BlockPos panel = context.getBlockPos().offset(facing);
     World world = context.getWorld();
     boolean fits =
-        DeskLayout.cells(facing, panel).stream()
+        DeskPart.cells(facing, panel).stream()
             .allMatch(
                 cell ->
                     world.isInBuildLimit(cell)
@@ -115,7 +115,7 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
       if (world.getBlockEntity(pos) instanceof BroadcastDeskBlockEntity desk) {
         ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), desk.takeDisc());
       }
-      for (BlockPos cell : DeskLayout.cells(state.get(FACING), panelOf(pos, state))) {
+      for (BlockPos cell : DeskPart.cells(state.get(FACING), panelOf(pos, state))) {
         if (world.getBlockState(cell).isOf(this)) {
           world.setBlockState(
               cell, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL | Block.SKIP_DROPS);
@@ -206,7 +206,7 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
 
   @Override
   public List<BlockPos> cells(BlockPos pos, BlockState state) {
-    return DeskLayout.cells(state.get(FACING), panelOf(pos, state));
+    return DeskPart.cells(state.get(FACING), panelOf(pos, state));
   }
 
   @Override
@@ -252,7 +252,7 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
       ServerWorld world, BlockPos panel, BroadcastDeskBlockEntity desk) {
     boolean onAir = desk.status() == DeviceStatus.RUNNING;
     Direction facing = world.getBlockState(panel).get(FACING);
-    for (BlockPos cell : DeskLayout.cells(facing, panel)) {
+    for (BlockPos cell : DeskPart.cells(facing, panel)) {
       BlockState state = world.getBlockState(cell);
       if (state.getBlock() instanceof BroadcastDeskBlock) {
         ElectronicsDriver.show(

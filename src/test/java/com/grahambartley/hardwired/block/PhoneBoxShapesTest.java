@@ -2,30 +2,24 @@ package com.grahambartley.hardwired.block;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import java.util.stream.Stream;
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class PhoneBoxShapesTest {
 
   private static final double HALF_WIDTH = 0.3;
   private static final double HEIGHT = 1.8;
   private static final double FLOOR = 1 / 16.0;
-
-  @BeforeAll
-  static void bootstrap() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
-  }
 
   static Stream<Arguments> facingsAndDoors() {
     return Stream.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)

@@ -2,24 +2,18 @@ package com.grahambartley.hardwired.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.RedstoneLampBlock;
 import net.minecraft.block.StairsBlock;
 import net.minecraft.util.math.Direction;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class AnimatedDeviceTest {
-
-  @BeforeAll
-  static void bootstrap() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
-  }
 
   @ParameterizedTest
   @CsvSource({"lit,false,false", "lit,true,true", "age,true,false"})

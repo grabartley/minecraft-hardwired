@@ -4,14 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import java.util.List;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class LiftCarWallsTest {
 
   private static boolean walled(List<Box> walls, Vec3d point) {
@@ -21,7 +24,7 @@ class LiftCarWallsTest {
   @ParameterizedTest(name = "gate facing {0}, span {1}")
   @CsvSource({"NORTH,1", "SOUTH,1", "EAST,1", "WEST,1", "NORTH,2", "SOUTH,2", "EAST,2", "WEST,2"})
   void onlyTheSideFacingTheGateIsOpen(Direction gateFacing, int span) {
-    int turns = LiftCarTurn.quarterTurns(gateFacing);
+    int turns = LiftCarEntity.turnsAwayFrom(gateFacing);
     List<Box> walls = LiftCarWalls.boxes(0, 0, 0, span, turns, false);
     double edge = span / 2.0 - 0.01;
     for (Direction side : Direction.Type.HORIZONTAL) {
@@ -36,7 +39,7 @@ class LiftCarWallsTest {
       names = {"NORTH", "SOUTH", "EAST", "WEST"})
   void theOpeningLooksAtTheGate(Direction gateFacing) {
     assertEquals(
-        gateFacing.getOpposite(), LiftCarWalls.opening(LiftCarTurn.quarterTurns(gateFacing)));
+        gateFacing.getOpposite(), LiftCarWalls.opening(LiftCarEntity.turnsAwayFrom(gateFacing)));
   }
 
   @ParameterizedTest(name = "span {0}")

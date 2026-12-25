@@ -2,8 +2,11 @@ package com.grahambartley.hardwired.client.anim;
 
 import com.grahambartley.hardwired.device.AnimatedDevice;
 import com.grahambartley.hardwired.device.DialDevice;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.enums.BlockFace;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.TexturedRenderLayers;
 import net.minecraft.client.render.VertexConsumer;
@@ -14,6 +17,8 @@ import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 
 public final class AnimatedDeviceRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
@@ -22,6 +27,60 @@ public final class AnimatedDeviceRenderer<T extends BlockEntity> implements Bloc
   private static final float CENTER = 0.5F;
   private static final float TICKS_PER_SECOND = 20F;
   private static final int PHASE_SPREAD = 64;
+  private static final float SETTLE = 0.04F;
+  private static final Map<BlockEntity, Phase> PHASES = new WeakHashMap<>();
+
+  record Turn(int x, int y) {
+    private static final int NO_TURN = 0;
+    private static final int WALL = 90;
+    private static final int CEILING = 180;
+
+    static Turn of(BlockState state, boolean upright) {
+      Direction facing =
+          state.contains(Properties.HORIZONTAL_FACING)
+              ? state.get(Properties.HORIZONTAL_FACING)
+              : Direction.NORTH;
+      BlockFace face =
+          state.contains(Properties.BLOCK_FACE)
+              ? state.get(Properties.BLOCK_FACE)
+              : BlockFace.FLOOR;
+      return of(face, facing, upright);
+    }
+
+    static Turn of(BlockFace face, Direction facing, boolean upright) {
+      int yaw = yaw(facing);
+      return switch (face) {
+        case FLOOR -> new Turn(NO_TURN, yaw);
+        case WALL -> new Turn(upright ? NO_TURN : WALL, yaw);
+        case CEILING -> new Turn(CEILING, (yaw + CEILING) % 360);
+      };
+    }
+
+    private static int yaw(Direction facing) {
+      return switch (facing) {
+        case EAST -> 90;
+        case SOUTH -> 180;
+        case WEST -> 270;
+        default -> 0;
+      };
+    }
+  }
+
+  static final class Phase {
+    private float seconds;
+    private float speed;
+    private double lastTick = Double.NaN;
+
+    float advance(float targetSpeed, double now) {
+      if (!Double.isNaN(lastTick) && now > lastTick) {
+        float ticks = (float) (now - lastTick);
+        speed += (targetSpeed - speed) * Math.min(1F, ticks * SETTLE);
+        seconds += ticks / TICKS_PER_SECOND * speed;
+      }
+      lastTick = now;
+      return seconds;
+    }
+  }
 
   private final BlockModelRenderer models;
 
@@ -57,10 +116,10 @@ public final class AnimatedDeviceRenderer<T extends BlockEntity> implements Bloc
             : state.getBlock() instanceof AnimatedDevice device && device.isAnimating(state);
     float seconds =
         dials != null
-            ? DevicePhase.seconds(entity, dials.clipSpeed(), tickDelta)
+            ? clipSeconds(entity, dials.clipSpeed(), tickDelta)
             : animating ? clock(entity, tickDelta) : 0;
     VertexConsumer consumer = buffers.getBuffer(TexturedRenderLayers.getEntityCutout());
-    DeviceTurn turn = DeviceTurn.of(state, animation.upright());
+    Turn turn = Turn.of(state, animation.upright());
     matrices.push();
     matrices.translate(CENTER, CENTER, CENTER);
     matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-turn.y() - animation.yaw()));
@@ -119,5 +178,11 @@ public final class AnimatedDeviceRenderer<T extends BlockEntity> implements Bloc
     matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(rotation[0]));
     matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-unturn));
     matrices.translate(-pivot[0] * PIXEL, -pivot[1] * PIXEL, -pivot[2] * PIXEL);
+  }
+
+  private static float clipSeconds(BlockEntity entity, float speed, float tickDelta) {
+    return PHASES
+        .computeIfAbsent(entity, ignored -> new Phase())
+        .advance(speed, entity.getWorld().getTime() + (double) tickDelta);
   }
 }

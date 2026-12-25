@@ -1,8 +1,13 @@
 package com.grahambartley.hardwired.radio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
+import com.grahambartley.hardwired.block.SoundingBlockEntity;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -51,5 +56,26 @@ class StationRegistryTest {
     StationRegistry registry = new StationRegistry();
     registry.publish(on(DESK, 1000));
     assertEquals(inUse, registry.towerUsedByAnother(TOWER, new BlockPos(deskX, 0, 0)));
+  }
+
+  @ParameterizedTest(name = "with {0} other devices")
+  @CsvSource({"0", "2"})
+  void aDeviceIsHeardOnlyByTheDeskItIsTunedTo(int others) {
+    StationRegistry registry = new StationRegistry();
+    BlockPos next = new BlockPos(4, 5, 6);
+    Set<SoundingBlockEntity> staying = new HashSet<>();
+    for (int i = 0; i < others; i++) {
+      staying.add(mock(SoundingBlockEntity.class));
+    }
+    staying.forEach(other -> registry.retune(other, null, DESK));
+    SoundingBlockEntity device = mock(SoundingBlockEntity.class);
+
+    registry.retune(device, null, DESK);
+    assertTrue(registry.tunedTo(DESK).contains(device));
+    registry.retune(device, DESK, next);
+    assertEquals(staying, registry.tunedTo(DESK));
+    assertEquals(Set.of(device), registry.tunedTo(next));
+    registry.retune(device, next, null);
+    assertEquals(Set.of(), registry.tunedTo(next));
   }
 }

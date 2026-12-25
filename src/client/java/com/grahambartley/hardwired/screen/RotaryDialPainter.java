@@ -49,7 +49,7 @@ final class RotaryDialPainter {
 
   private static void drawFingerStop(DrawContext context, int cx, int cy) {
     for (int length = RING_RADIUS - HOLE_RADIUS; length <= FACE_RADIUS - 2; length++) {
-      DialFace.Pixel pixel = DialFace.onCircle(RotaryWheel.STOP, length);
+      BrassDial.Pixel pixel = BrassDial.onCircle(RotaryWheel.STOP, length);
       int x = cx + pixel.x();
       int y = cy + pixel.y();
       context.fill(x - 2, y - 2, x + 3, y + 3, STOP_SHADE);

@@ -3,6 +3,7 @@ package com.grahambartley.hardwired.client.line;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.grahambartley.hardwired.network.SpanViewPayload.SpanView;
+import com.grahambartley.hardwired.wire.Hue;
 import java.util.List;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -27,7 +28,7 @@ class ClientSpansTest {
             top -> Direction.Axis.Z);
     assertEquals(firstZ, drawn.get(0).curve().from().z, 1e-9);
     assertEquals(secondZ, drawn.get(1).curve().from().z, 1e-9);
-    assertEquals(SpanColours.rgb(first, 0, false), drawn.get(0).rgb());
+    assertEquals(ClientSpans.shade(first, 0, false), drawn.get(0).rgb());
   }
 
   @ParameterizedTest(name = "west arm {0}")
@@ -44,5 +45,21 @@ class ClientSpansTest {
     assertEquals(westZ, toEast.from().z, 1e-9);
     assertEquals(16.5, toEast.to().x, 1e-9);
     assertEquals(0.5, toEast.to().z, 1e-9);
+  }
+
+  @ParameterizedTest(name = "{0} age {1} on {2}")
+  @CsvSource({
+    "PLAIN,0,false,C46D51",
+    "PLAIN,1,false,A1806A",
+    "PLAIN,2,false,6C9A6E",
+    "PLAIN,3,false,52A284",
+    "PLAIN,9,false,52A284",
+    "PLAIN,0,true,D9A08E",
+    "BLUE,3,false,-"
+  })
+  void plainCopperShowsItsAgeAndALiveLineShowsBrighter(
+      Hue hue, int age, boolean on, String expected) {
+    int want = expected.equals("-") ? hue.rgb() : Integer.parseInt(expected, 16);
+    assertEquals(want, ClientSpans.shade(hue.ordinal(), age, on));
   }
 }

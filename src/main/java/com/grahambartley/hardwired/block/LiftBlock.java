@@ -5,7 +5,6 @@ import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.ElectronicsDriver;
 import com.grahambartley.hardwired.lift.LiftCarEntity;
-import com.grahambartley.hardwired.lift.LiftCharge;
 import com.grahambartley.hardwired.lift.LiftPhase;
 import com.grahambartley.hardwired.lift.LiftShaft;
 import com.grahambartley.hardwired.power.PowerGrids;
@@ -81,10 +80,8 @@ public class LiftBlock extends TableDeviceBlock {
     BlockPos head = head(pos, state);
     Optional<LiftCarEntity> car = new LiftShaft(world, head).car();
     PowerGrids power = WireEngine.of(world).power();
-    return LiftCharge.demand(
-        car.map(found -> found.run().phase()).orElse(LiftPhase.RESTING),
-        car.map(found -> found.run().stopReason()).orElse(DeviceStatus.READY),
-        power.hasPower(head) ? DeviceStatus.READY : power.stopReason(head));
+    DeviceStatus supply = power.hasPower(head) ? DeviceStatus.READY : power.stopReason(head);
+    return car.map(found -> found.run().demand(supply)).orElse(supply);
   }
 
   @Override

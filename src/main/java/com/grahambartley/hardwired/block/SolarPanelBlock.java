@@ -1,6 +1,5 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.power.SolarLogic;
 import com.grahambartley.hardwired.power.SourceKind;
 import com.grahambartley.hardwired.registry.ModBlockEntities;
 import net.minecraft.block.Block;
@@ -23,6 +22,11 @@ public final class SolarPanelBlock extends SourceBlock {
   public static final BooleanProperty LIT = Properties.LIT;
 
   private static final VoxelShape SHAPE = Block.createCuboidShape(0, 0, 0, 16, 9.5, 16);
+  static final int CHECK_TICKS = 40;
+  private static final int MAX_POWER = 15;
+  private static final int DAY_POWER = 8;
+  private static final float EASE_TO_NOON = 0.2F;
+  private static final float FULL_TURN = (float) (Math.PI * 2);
 
   public SolarPanelBlock(Settings settings) {
     super(settings);
@@ -60,7 +64,7 @@ public final class SolarPanelBlock extends SourceBlock {
   protected void onBlockAdded(
       BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
     if (!oldState.isOf(this)) {
-      world.scheduleBlockTick(pos, this, SolarLogic.CHECK_TICKS);
+      world.scheduleBlockTick(pos, this, CHECK_TICKS);
     }
   }
 
@@ -70,15 +74,29 @@ public final class SolarPanelBlock extends SourceBlock {
     if (state.get(LIT) != lit) {
       world.setBlockState(pos, state.with(LIT, lit), NOTIFY_ALL);
     }
-    world.scheduleBlockTick(pos, this, SolarLogic.CHECK_TICKS);
+    world.scheduleBlockTick(pos, this, CHECK_TICKS);
   }
 
   private static boolean inDaylight(ServerWorld world, BlockPos pos) {
     int power =
-        SolarLogic.daylight(
+        daylight(
             world.getLightLevel(LightType.SKY, pos),
             world.getAmbientDarkness(),
             world.getSkyAngleRadians(1F));
-    return world.getDimension().hasSkyLight() && SolarLogic.isDay(power);
+    return world.getDimension().hasSkyLight() && isDay(power);
+  }
+
+  static int daylight(int skyLight, int ambientDarkness, float skyAngleRadians) {
+    int power = skyLight - ambientDarkness;
+    if (power > 0) {
+      float noon = skyAngleRadians < Math.PI ? 0F : FULL_TURN;
+      float angle = skyAngleRadians + (noon - skyAngleRadians) * EASE_TO_NOON;
+      power = Math.round(power * (float) Math.cos(angle));
+    }
+    return Math.clamp(power, 0, MAX_POWER);
+  }
+
+  static boolean isDay(int power) {
+    return power >= DAY_POWER;
   }
 }

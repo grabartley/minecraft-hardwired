@@ -21,7 +21,7 @@ class GlowMeshTest {
 
   private record Surfaces(
       Predicate<BlockPos> solid, List<Box> parts, float daylight, Direction hidden)
-      implements GlowSurfaces {
+      implements GlowMesh.Surfaces {
     @Override
     public boolean isSolid(BlockPos pos) {
       return solid.test(pos);
@@ -152,5 +152,12 @@ class GlowMeshTest {
             GlowMesh.build(
                 List.of(glow), new Surfaces(floor, List.of(lowerStep), 0F, Direction.UP)));
     assertEquals(shown, upHidden);
+  }
+
+  @ParameterizedTest(name = "lower step, {0} reaches the edge: {1}")
+  @CsvSource({"UP,false", "DOWN,true", "NORTH,true", "SOUTH,true", "EAST,true", "WEST,true"})
+  void onlyFacesOnTheCellBoundaryReachIt(Direction side, boolean expected) {
+    Box lowerStep = new Box(0, 0, 0, 1, 0.5, 1);
+    assertEquals(expected, GlowMesh.reachesCellEdge(lowerStep, side));
   }
 }

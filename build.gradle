@@ -97,6 +97,7 @@ dependencies {
 	testImplementation 'org.mockito:mockito-core:5.10.0'
 	testImplementation 'org.mockito:mockito-junit-jupiter:5.10.0'
 
+	clientTestImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 	clientTestImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
 	clientTestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	clientTestImplementation 'org.mockito:mockito-core:5.10.0'

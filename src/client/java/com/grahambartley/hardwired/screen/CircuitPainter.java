@@ -17,6 +17,8 @@ public final class CircuitPainter {
   private static final int BOX_SIZE = 10;
   private static final int GLYPH_INSET = 4;
   private static final int ARROW_HALF = 3;
+  private static final int LANES = 5;
+  private static final int LANE_GAP = 2;
 
   private final DrawContext context;
   private final CircuitLayout layout;
@@ -41,7 +43,7 @@ public final class CircuitPainter {
     for (Line line : design.lines()) {
       Point from = layout.sourcePoint(design, line.from());
       Point to = layout.sinkPoint(design, line.to(), line.pin());
-      route(LineRoute.between(from, to, lane++), ink(on.test(line.from())));
+      route(pointsBetween(from, to, lane++), ink(on.test(line.from())));
     }
   }
 
@@ -138,5 +140,11 @@ public final class CircuitPainter {
 
   private static int ink(boolean on) {
     return on ? PhosphorScreen.BRIGHT : PhosphorScreen.DIM;
+  }
+
+  static List<Point> pointsBetween(Point from, Point to, int lane) {
+    int offset = (Math.floorMod(lane, LANES) - LANES / 2) * LANE_GAP;
+    int bendX = (from.x() + to.x()) / 2 + offset;
+    return List.of(from, new Point(bendX, from.y()), new Point(bendX, to.y()), to);
   }
 }
