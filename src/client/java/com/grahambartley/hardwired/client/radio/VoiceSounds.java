@@ -2,13 +2,20 @@ package com.grahambartley.hardwired.client.radio;
 
 import com.grahambartley.hardwired.block.SoundingBlockEntity;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
+import com.grahambartley.hardwired.radio.RadioTone;
 import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.VoiceJitter;
+import com.grahambartley.hardwired.registry.ModSounds;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.DoubleSupplier;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.AudioStream;
+import net.minecraft.client.sound.SoundLoader;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,10 +25,27 @@ final class VoiceSounds {
 
   private static final Map<SoundingBlockEntity, Playing> PLAYING = new HashMap<>();
 
-  private record Playing(VoiceSoundInstance sound, BlockPos desk, VoiceJitter tap, long retryAt) {
+  private record Playing(VoiceSound sound, BlockPos desk, VoiceJitter tap, long retryAt) {
 
     boolean plays(@Nullable BlockPos station) {
       return desk.equals(station);
+    }
+  }
+
+  private static final class VoiceSound extends DeviceSoundInstance {
+
+    private final VoiceJitter jitter;
+
+    VoiceSound(VoiceJitter jitter, BlockPos pos, int hearing, long seed, DoubleSupplier loudness) {
+      super(ModSounds.RADIO_VOICE, pos, hearing, seed, true, loudness);
+      this.jitter = jitter;
+    }
+
+    @Override
+    public CompletableFuture<AudioStream> getAudioStream(
+        SoundLoader loader, Identifier id, boolean repeatInstantly) {
+      return CompletableFuture.completedFuture(
+          new RadioToneStream(new VoiceStream(jitter), RadioTone.Band.RADIO));
     }
   }
 
@@ -56,8 +80,8 @@ final class VoiceSounds {
     }
     BlockPos desk = device.station();
     VoiceJitter tap = VoiceFeed.attach(desk);
-    VoiceSoundInstance sound =
-        new VoiceSoundInstance(
+    VoiceSound sound =
+        new VoiceSound(
             tap,
             device.getPos(),
             device.hearing(SyncedServerConfig.get().radio()),

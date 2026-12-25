@@ -99,7 +99,7 @@ public abstract class SoundingBlockEntity extends ElectronicBlockEntity {
         || songStart != nextStart
         || strength != rounded) {
       if (world instanceof ServerWorld server) {
-        StationRegistry.of(server).audience().retune(this, station, nextStation);
+        StationRegistry.of(server).retune(this, station, nextStation);
       }
       station = nextStation;
       song = nextSong;
@@ -117,7 +117,7 @@ public abstract class SoundingBlockEntity extends ElectronicBlockEntity {
   public void markRemoved() {
     super.markRemoved();
     if (world instanceof ServerWorld server) {
-      StationRegistry.of(server).audience().retune(this, station, null);
+      StationRegistry.of(server).retune(this, station, null);
     }
   }
 

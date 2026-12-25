@@ -5,7 +5,7 @@ import com.grahambartley.hardwired.config.ClientSettingsStore;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
 import com.grahambartley.hardwired.network.HumLevelPayload;
-import com.grahambartley.hardwired.power.PowerSoundLevels;
+import com.grahambartley.hardwired.power.PowerDials;
 import com.grahambartley.hardwired.power.SourceKind;
 import com.grahambartley.hardwired.registry.ModSounds;
 import java.util.Comparator;
@@ -14,14 +14,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.DoubleSupplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientBlockEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.MovingSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.random.Random;
 
 public final class PowerSounds {
 
@@ -29,11 +32,87 @@ public final class PowerSounds {
   private static final int MOST_LOOPS = 8;
   private static final int SOLAR_TICK_GAP = 60;
   private static final float SOLAR_TICK_VOLUME = 0.05F;
+  private static final float LOWEST_PITCH = 0.7F;
+  private static final float PITCH_RISE = 0.9F;
+  private static final float QUIETEST_LOOP = 0.04F;
+  private static final float LOOP_RISE = 0.08F;
+  private static final float LOUDEST_HUM = 0.1F;
+  private static final float PERCENT = 100F;
 
   private static final Set<SourceBlockEntity> SOURCES = new HashSet<>();
   private static final Map<SourceBlockEntity, LoopSound> LOOPS = new HashMap<>();
   private static volatile int humLoad;
   private static HumSound hum;
+
+  private static final class LoopSound extends MovingSoundInstance {
+    private static final float FADE = 0.06F;
+    private final SourceBlockEntity source;
+    private boolean fading;
+
+    LoopSound(SoundEvent event, SourceBlockEntity source, Random random) {
+      super(event, SoundCategory.BLOCKS, random);
+      this.source = source;
+      BlockPos pos = source.getPos();
+      this.x = pos.getX() + 0.5;
+      this.y = pos.getY() + 0.5;
+      this.z = pos.getZ() + 0.5;
+      this.repeat = true;
+      this.repeatDelay = 0;
+      this.volume = 0F;
+      this.pitch = loopPitch(source.workload());
+    }
+
+    void fadeOut() {
+      fading = true;
+    }
+
+    @Override
+    public boolean shouldAlwaysPlay() {
+      return true;
+    }
+
+    @Override
+    public void tick() {
+      boolean running = !fading && source.isRunning() && !source.isRemoved();
+      float targetVolume = running ? loopVolume(source.workload()) : 0F;
+      float targetPitch = loopPitch(running ? source.workload() : 0);
+      volume += Math.clamp(targetVolume - volume, -FADE, FADE);
+      pitch += (targetPitch - pitch) * FADE * 2F;
+      if (!running && volume <= 0F) {
+        setDone();
+      }
+    }
+  }
+
+  private static final class HumSound extends MovingSoundInstance {
+    private static final float RISE = 0.01F;
+    private static final float FALL = 0.08F;
+    private final DoubleSupplier level;
+
+    HumSound(DoubleSupplier level, Random random) {
+      super(ModSounds.ELECTRIC_HUM, SoundCategory.AMBIENT, random);
+      this.level = level;
+      this.repeat = true;
+      this.repeatDelay = 0;
+      this.relative = true;
+      this.attenuationType = SoundInstance.AttenuationType.NONE;
+      this.volume = 0F;
+    }
+
+    @Override
+    public boolean shouldAlwaysPlay() {
+      return true;
+    }
+
+    @Override
+    public void tick() {
+      float target = (float) level.getAsDouble();
+      volume += Math.clamp(target - volume, -FALL, RISE);
+      if (target <= 0F && volume <= 0F) {
+        setDone();
+      }
+    }
+  }
 
   private PowerSounds() {}
 
@@ -106,7 +185,7 @@ public final class PowerSounds {
 
   private static double humLevel() {
     PowerSettings power = SyncedServerConfig.get().power();
-    return PowerSoundLevels.hum(
+    return humVolume(
         humLoad,
         power.hum().humStartLoad(),
         power.hum().humFullLoad(),
@@ -130,5 +209,21 @@ public final class PowerSounds {
       case DYNAMO -> ModSounds.DYNAMO_LOOP;
       case SOLAR -> null;
     };
+  }
+
+  static float humVolume(int load, int startLoad, int fullLoad, int settingPercent) {
+    if (load <= startLoad || fullLoad <= startLoad) {
+      return 0F;
+    }
+    float level = Math.min(1F, (load - startLoad) / (float) (fullLoad - startLoad));
+    return LOUDEST_HUM * level * settingPercent / PERCENT;
+  }
+
+  static float loopPitch(int workload) {
+    return LOWEST_PITCH + PITCH_RISE * PowerDials.gauge(workload);
+  }
+
+  static float loopVolume(int workload) {
+    return QUIETEST_LOOP + LOOP_RISE * PowerDials.gauge(workload);
   }
 }

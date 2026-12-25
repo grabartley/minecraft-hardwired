@@ -2,7 +2,6 @@ package com.grahambartley.hardwired.block;
 
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.device.WireDevice;
-import com.grahambartley.hardwired.radio.MastTier;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -28,8 +27,13 @@ import net.minecraft.world.WorldAccess;
 
 public final class RadioMastBlock extends Block implements WireDevice {
 
-  public static final IntProperty TIER = IntProperty.of("tier", MastTier.FOOT, MastTier.SLIM);
+  private static final int FOOT = 0;
+  private static final int SLIM = 4;
+
+  public static final IntProperty TIER = IntProperty.of("tier", FOOT, SLIM);
   public static final BooleanProperty SEAT = BooleanProperty.of("seat");
+
+  private static final int FOOT_INSET = 1;
   private static final int FULL = 16;
   private static final VoxelShape[] SHAPES = shapes();
 
@@ -38,16 +42,16 @@ public final class RadioMastBlock extends Block implements WireDevice {
     setDefaultState(
         getStateManager()
             .getDefaultState()
-            .with(TIER, MastTier.FOOT)
+            .with(TIER, FOOT)
             .with(SEAT, false)
             .with(CopperCare.AGE, 0)
             .with(CopperCare.WAXED, false));
   }
 
   private static VoxelShape[] shapes() {
-    VoxelShape[] shapes = new VoxelShape[MastTier.SLIM + 1];
-    for (int tier = MastTier.FOOT; tier <= MastTier.SLIM; tier++) {
-      int inset = MastTier.insetPixels(tier);
+    VoxelShape[] shapes = new VoxelShape[SLIM + 1];
+    for (int tier = FOOT; tier <= SLIM; tier++) {
+      int inset = insetPixels(tier);
       shapes[tier] = Block.createCuboidShape(inset, 0, inset, FULL - inset, FULL, FULL - inset);
     }
     return shapes;
@@ -58,9 +62,7 @@ public final class RadioMastBlock extends Block implements WireDevice {
   }
 
   private static int tierOver(BlockState below) {
-    return below.getBlock() instanceof RadioMastBlock
-        ? MastTier.aboveMast(below.get(TIER))
-        : MastTier.FOOT;
+    return below.getBlock() instanceof RadioMastBlock ? aboveMast(below.get(TIER)) : FOOT;
   }
 
   @Override
@@ -122,5 +124,13 @@ public final class RadioMastBlock extends Block implements WireDevice {
       BlockHitResult hit) {
     return CopperCare.use(
         stack, state, world, pos, player, hand, next -> world.setBlockState(pos, next));
+  }
+
+  static int aboveMast(int tierBelow) {
+    return Math.min(tierBelow + 1, SLIM);
+  }
+
+  static int insetPixels(int tier) {
+    return FOOT_INSET + tier;
   }
 }

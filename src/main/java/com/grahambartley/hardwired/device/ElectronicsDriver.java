@@ -38,15 +38,14 @@ public final class ElectronicsDriver {
     BlockPos wired = device.wiredAt(world, pos, state);
     long now = world.getTime();
     PowerGrids power = power(world);
-    DeviceStatus next =
-        ElectronicsRule.next(demand, power.hasPower(wired), power.stopReason(wired));
+    DeviceStatus next = next(demand, power.hasPower(wired), power.stopReason(wired));
     if (state.getBlock() instanceof WireDevice wiredDevice
         && entity.noteLoad(wiredDevice.load(world, pos, state))) {
       power.changed(wired);
     }
     entity.setStatus(next);
     device.show(world, pos, state, next);
-    if (next == DeviceStatus.RUNNING && ElectronicsRule.beatDue(entity.beatAt(), now)) {
+    if (next == DeviceStatus.RUNNING && beatDue(entity.beatAt(), now)) {
       entity.noteBeat(now);
       device.beat(world, pos);
     }
@@ -69,5 +68,13 @@ public final class ElectronicsDriver {
 
   private static PowerGrids power(ServerWorld world) {
     return WireEngine.of(world).power();
+  }
+
+  static DeviceStatus next(DeviceStatus demand, boolean powered, DeviceStatus stopReason) {
+    return demand != DeviceStatus.RUNNING || powered ? demand : stopReason;
+  }
+
+  static boolean beatDue(long beatAt, long now) {
+    return now - beatAt >= BEAT_TICKS;
   }
 }

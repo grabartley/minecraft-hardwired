@@ -19,7 +19,7 @@ class VoiceCaptureTest {
 
   private static final long WAIT_SECONDS = 10;
 
-  private static final class FakeSource implements CaptureSource {
+  private static final class FakeSource implements VoiceCapture.Source {
 
     private final short sample;
     private final MicProblem failsToOpen;
@@ -103,7 +103,7 @@ class VoiceCaptureTest {
   private final List<MicProblem> problems = new CopyOnWriteArrayList<>();
   private final CountDownLatch reported = new CountDownLatch(1);
 
-  private VoiceCapture start(CaptureSource source) {
+  private VoiceCapture start(VoiceCapture.Source source) {
     return VoiceCapture.start(
         source,
         frames::add,
@@ -176,5 +176,29 @@ class VoiceCaptureTest {
     assertTrue(await(source.closed));
     assertFalse(frames.isEmpty());
     assertTrue(problems.isEmpty());
+  }
+
+  @ParameterizedTest(name = "{0} dead frames refused {1}")
+  @CsvSource({"9,false", "10,true", "11,true"})
+  void aLineOfPureZeroesMeansTheSystemRefusedIt(int frames, boolean refused) {
+    VoiceCapture.MicHealth health = new VoiceCapture.MicHealth();
+    boolean last = false;
+    for (int i = 0; i < frames; i++) {
+      last = health.refused(new short[160]);
+    }
+    assertEquals(refused, last);
+  }
+
+  @ParameterizedTest(name = "one quiet sample of {0}")
+  @CsvSource({"1", "-1"})
+  void anyRealSampleResetsTheCount(short sample) {
+    VoiceCapture.MicHealth health = new VoiceCapture.MicHealth();
+    for (int i = 0; i < 9; i++) {
+      health.refused(new short[160]);
+    }
+    health.refused(new short[] {0, sample});
+    for (int i = 0; i < 9; i++) {
+      assertEquals(false, health.refused(new short[160]));
+    }
   }
 }

@@ -2,26 +2,20 @@ package com.grahambartley.hardwired.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import io.netty.buffer.Unpooled;
 import java.util.stream.Stream;
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class PhoneSaidPayloadTest {
-
-  @BeforeAll
-  static void bootstrap() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
-  }
 
   static Stream<PhoneSaidPayload> lines() {
     return Stream.of(

@@ -5,13 +5,10 @@ import com.grahambartley.hardwired.config.ClientSettingsStore;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
 import com.grahambartley.hardwired.device.DeviceStatus;
-import com.grahambartley.hardwired.radio.CrackleClock;
-import com.grahambartley.hardwired.radio.CrackleSchedule;
 import com.grahambartley.hardwired.radio.Frequency;
 import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.StreamPicker;
 import com.grahambartley.hardwired.registry.ModSounds;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,10 +28,23 @@ final class StaticSounds {
   private static final int MOST_NOISES = 12;
   private static final double FAINTEST_HISS = 0.01;
 
-  private static final Map<SoundingBlockEntity, NoiseSoundInstance> HISSES = new HashMap<>();
+  private static final Map<SoundingBlockEntity, Noise> HISSES = new HashMap<>();
   private static final CrackleSchedule<BlockPos> CRACKLES = new CrackleSchedule<>();
   private static final Map<SoundingBlockEntity, Integer> DIALS = new HashMap<>();
   private static final Map<SoundingBlockEntity, Long> LAST_SWEEP = new HashMap<>();
+
+  private static final class Noise extends DeviceSoundInstance {
+    Noise(
+        SoundEvent noise,
+        BlockPos pos,
+        int hearing,
+        long seed,
+        boolean looping,
+        DoubleSupplier loudness) {
+      super(noise, pos, hearing, seed, false, loudness);
+      this.repeat = looping;
+    }
+  }
 
   private StaticSounds() {}
 
@@ -50,10 +60,9 @@ final class StaticSounds {
         hissing.add(device);
       }
     }
-    Iterator<Map.Entry<SoundingBlockEntity, NoiseSoundInstance>> hisses =
-        HISSES.entrySet().iterator();
+    Iterator<Map.Entry<SoundingBlockEntity, Noise>> hisses = HISSES.entrySet().iterator();
     while (hisses.hasNext()) {
-      Map.Entry<SoundingBlockEntity, NoiseSoundInstance> entry = hisses.next();
+      Map.Entry<SoundingBlockEntity, Noise> entry = hisses.next();
       if (!hissing.contains(entry.getKey())) {
         entry.getValue().silence();
         client.getSoundManager().stop(entry.getValue());
@@ -91,17 +100,12 @@ final class StaticSounds {
   private static List<SoundingBlockEntity> noisyNear(
       Collection<SoundingBlockEntity> devices, Vec3d listener) {
     RadioSettings settings = SyncedServerConfig.get().radio();
-    List<StreamPicker.Candidate<SoundingBlockEntity>> candidates = new ArrayList<>();
-    for (SoundingBlockEntity device : devices) {
-      if (device.status() == DeviceStatus.RUNNING || device.hisses()) {
-        candidates.add(
-            new StreamPicker.Candidate<>(
-                device,
-                Vec3d.ofCenter(device.getPos()).distanceTo(listener),
-                device.hearing(settings)));
-      }
-    }
-    return StreamPicker.nearest(candidates, MOST_NOISES);
+    return StreamPicker.nearest(
+        devices.stream()
+            .filter(device -> device.status() == DeviceStatus.RUNNING || device.hisses())
+            .map(device -> StreamPicker.Candidate.of(device, listener, settings))
+            .toList(),
+        MOST_NOISES);
   }
 
   private static int noise() {
@@ -115,11 +119,11 @@ final class StaticSounds {
   }
 
   private static void keepHissing(MinecraftClient client, SoundingBlockEntity device) {
-    NoiseSoundInstance current = HISSES.get(device);
+    Noise current = HISSES.get(device);
     if (current != null && client.getSoundManager().isPlaying(current)) {
       return;
     }
-    NoiseSoundInstance hiss =
+    Noise hiss =
         noise(
             device,
             ModSounds.RADIO_HISS,
@@ -151,7 +155,7 @@ final class StaticSounds {
           && dial != device.dial()
           && heard.contains(device)
           && now - LAST_SWEEP.getOrDefault(device, Long.MIN_VALUE / 2)
-              >= CrackleClock.SWEEP_GAP_TICKS) {
+              >= CrackleSchedule.SWEEP_GAP_TICKS) {
         LAST_SWEEP.put(device, now);
         double loudness = ReceptionMix.sweep(device.volume(), noise());
         client
@@ -167,13 +171,13 @@ final class StaticSounds {
     }
   }
 
-  private static NoiseSoundInstance noise(
+  private static Noise noise(
       SoundingBlockEntity device,
       SoundEvent event,
       long seed,
       boolean looping,
       DoubleSupplier loudness) {
-    return new NoiseSoundInstance(
+    return new Noise(
         event,
         device.getPos(),
         device.hearing(SyncedServerConfig.get().radio()),

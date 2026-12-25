@@ -1,9 +1,10 @@
 package com.grahambartley.hardwired.screen;
 
 import com.grahambartley.hardwired.block.LiftFloorBlock;
-import com.grahambartley.hardwired.lift.LiftRow;
 import com.grahambartley.hardwired.network.LiftChoosePayload;
 import com.grahambartley.hardwired.network.LiftViewPayload;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.block.BlockState;
@@ -23,16 +24,36 @@ public final class LiftScreen extends Screen {
   private static final int BUTTON_HEIGHT = 20;
   private static final int PAGE_BUTTON_WIDTH = 30;
 
+  record Row(int number, int level) {
+    static List<Row> topDown(List<Integer> ordered) {
+      List<Row> rows = new ArrayList<>();
+      for (int i = 0; i < ordered.size(); i++) {
+        rows.add(new Row(i + 1, ordered.get(i)));
+      }
+      rows.sort(Comparator.comparingInt(Row::level).reversed());
+      return List.copyOf(rows);
+    }
+
+    static int pageOf(List<Row> rows, int level, int rowsPerPage) {
+      for (int i = 0; i < rows.size(); i++) {
+        if (rows.get(i).level() == level) {
+          return i / rowsPerPage;
+        }
+      }
+      return 0;
+    }
+  }
+
   private final LiftViewPayload view;
-  private final List<LiftRow> rows;
+  private final List<Row> rows;
   private int page;
 
   public LiftScreen(LiftViewPayload view) {
     super(Text.translatable("block.hardwired.lift"));
     this.view = view;
-    this.rows = LiftRow.topDown(view.levels());
+    this.rows = Row.topDown(view.levels());
     this.page =
-        PanelPages.clamp(LiftRow.pageOf(rows, view.here(), PanelPages.ROWS_PER_PAGE), rows.size());
+        PanelPages.clamp(Row.pageOf(rows, view.here(), PanelPages.ROWS_PER_PAGE), rows.size());
   }
 
   private int shownRows() {
@@ -62,7 +83,7 @@ public final class LiftScreen extends Screen {
     int inner = WIDTH - 2 * PADDING;
     int y = top() + ROWS_Y;
     for (int i = PanelPages.firstRow(page); i < PanelPages.lastRow(page, rows.size()); i++) {
-      LiftRow row = rows.get(i);
+      Row row = rows.get(i);
       boolean here = row.level() == view.here();
       String key = here ? "screen.hardwired.lift.here" : "screen.hardwired.lift.floor";
       ButtonWidget button =
@@ -93,7 +114,7 @@ public final class LiftScreen extends Screen {
     clearAndInit();
   }
 
-  private void choose(LiftRow row) {
+  private void choose(Row row) {
     ClientPlayNetworking.send(new LiftChoosePayload(view.gate(), row.level()));
     close();
   }

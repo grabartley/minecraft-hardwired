@@ -11,7 +11,7 @@ import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.Mixer;
 import javax.sound.sampled.TargetDataLine;
 
-public final class MicrophoneSource implements CaptureSource {
+public final class MicrophoneSource implements VoiceCapture.Source {
 
   private static final AudioFormat FORMAT =
       new AudioFormat(

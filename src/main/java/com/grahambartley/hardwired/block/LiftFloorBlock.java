@@ -43,10 +43,12 @@ public class LiftFloorBlock extends Block implements BlockEntityProvider, WireDe
   public static final BooleanProperty OPEN = Properties.OPEN;
 
   private static final Map<Direction, VoxelShape> CLOSED = new EnumMap<>(Direction.class);
+  private static final double THICKNESS = 3;
+  private static final double FULL = 16;
 
   static {
     for (Direction side : Direction.Type.HORIZONTAL) {
-      CLOSED.put(side, LiftFloorShapes.closed(side));
+      CLOSED.put(side, closed(side));
     }
   }
 
@@ -181,5 +183,14 @@ public class LiftFloorBlock extends Block implements BlockEntityProvider, WireDe
   @Override
   protected boolean canPathfindThrough(BlockState state, NavigationType type) {
     return type == NavigationType.LAND && state.get(OPEN);
+  }
+
+  static VoxelShape closed(Direction shaftSide) {
+    return switch (shaftSide) {
+      case NORTH -> Block.createCuboidShape(0, 0, 0, FULL, FULL, THICKNESS);
+      case SOUTH -> Block.createCuboidShape(0, 0, FULL - THICKNESS, FULL, FULL, FULL);
+      case WEST -> Block.createCuboidShape(0, 0, 0, THICKNESS, FULL, FULL);
+      default -> Block.createCuboidShape(FULL - THICKNESS, 0, 0, FULL, FULL, FULL);
+    };
   }
 }

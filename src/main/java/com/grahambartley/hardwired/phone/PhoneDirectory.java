@@ -25,6 +25,8 @@ import net.minecraft.util.math.BlockPos;
 
 public final class PhoneDirectory {
 
+  private static final int REFRESH_TICKS = 20;
+
   public record Listing(int number, String name) {}
 
   private final ServerWorld world;
@@ -53,8 +55,8 @@ public final class PhoneDirectory {
     book.markStale();
   }
 
-  public void refreshIfStale() {
-    if (book.takeStale()) {
+  void tick() {
+    if (world.getTime() % REFRESH_TICKS == 0 || book.takeStale()) {
       refresh();
     }
   }
@@ -71,7 +73,7 @@ public final class PhoneDirectory {
               .filter(network -> holdsPartner(network.getValue(), pos, entry, anchors))
               .map(Map.Entry::getKey)
               .collect(Collectors.toSet());
-      Optional<Hue> home = PhoneHome.choose(entry.home(), withPartner);
+      Optional<Hue> home = chooseHome(entry.home(), withPartner);
       book.put(pos, entry.homedOn(home));
       home.ifPresent(
           hue -> systems.computeIfAbsent(touching.get(hue), key -> new ArrayList<>()).add(pos));
@@ -165,7 +167,7 @@ public final class PhoneDirectory {
   public DeviceStatus status(long pos) {
     Optional<PhoneEntry> entry = book.at(pos);
     Optional<WireNetwork> system = entry.flatMap(found -> systemOf(pos));
-    return PhoneStatus.of(
+    return statusFor(
         entry.isPresent(),
         entry.map(PhoneEntry::exchange).orElse(false),
         system.isPresent(),
@@ -224,5 +226,26 @@ public final class PhoneDirectory {
     Map<Long, Long> anchors = new HashMap<>();
     book.entries().forEach((pos, entry) -> entry.cells().forEach(cell -> anchors.put(cell, pos)));
     return anchors;
+  }
+
+  static Optional<Hue> chooseHome(Optional<Hue> current, Set<Hue> withPartner) {
+    if (current.isPresent() && withPartner.contains(current.get())) {
+      return current;
+    }
+    return withPartner.stream().min(Enum::compareTo);
+  }
+
+  static DeviceStatus statusFor(
+      boolean listed, boolean exchange, boolean onSystem, boolean numbered, boolean allowed) {
+    if (!listed) {
+      return DeviceStatus.NO_EXCHANGE;
+    }
+    if (!onSystem) {
+      return exchange ? DeviceStatus.NO_TELEPHONE : DeviceStatus.NO_EXCHANGE;
+    }
+    if (numbered) {
+      return DeviceStatus.READY;
+    }
+    return allowed ? DeviceStatus.NETWORK_FULL : DeviceStatus.SEALED_OUT;
   }
 }

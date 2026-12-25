@@ -1,6 +1,14 @@
 package com.grahambartley.hardwired.controller;
 
+import net.minecraft.nbt.NbtCompound;
+
 public final class TimelineRun {
+
+  private static final String POSITION = "position";
+  private static final String TRAVEL = "travel";
+  private static final String TICKS_LEFT = "ticks_left";
+  private static final String PENDING = "pending";
+  private static final String REVERSE_LEFT = "reverse_left";
 
   private int position;
   private TimelineOrder travel;
@@ -19,7 +27,7 @@ public final class TimelineRun {
     this.reverseLeft = reverseLeft;
   }
 
-  public static TimelineRun restored(
+  static TimelineRun restored(
       Timeline timeline,
       int position,
       TimelineOrder travel,
@@ -54,7 +62,7 @@ public final class TimelineRun {
     return pending;
   }
 
-  public int reverseLeft() {
+  int reverseLeft() {
     return reverseLeft;
   }
 
@@ -164,5 +172,52 @@ public final class TimelineRun {
     } else if (timeline.size() > 0) {
       reverseLeft = timeline.autoReverseTicks();
     }
+  }
+
+  public static TimelineOrder orderFor(
+      boolean oneColour, boolean wasOpen, boolean wasClose, boolean open, boolean close) {
+    if (oneColour) {
+      if (open == wasOpen) {
+        return null;
+      }
+      return open ? TimelineOrder.FORWARD : TimelineOrder.BACKWARD;
+    }
+    if (close && !wasClose) {
+      return TimelineOrder.BACKWARD;
+    }
+    return open && !wasOpen ? TimelineOrder.FORWARD : null;
+  }
+
+  public NbtCompound write() {
+    NbtCompound nbt = new NbtCompound();
+    nbt.putInt(POSITION, position);
+    nbt.putInt(TICKS_LEFT, ticksLeft);
+    nbt.putInt(REVERSE_LEFT, reverseLeft);
+    if (travel != null) {
+      nbt.putString(TRAVEL, travel.name());
+    }
+    if (pending != null) {
+      nbt.putString(PENDING, pending.name());
+    }
+    return nbt;
+  }
+
+  public static TimelineRun read(NbtCompound nbt, Timeline timeline) {
+    return restored(
+        timeline,
+        nbt.getInt(POSITION),
+        orderOf(nbt.getString(TRAVEL)),
+        nbt.getInt(TICKS_LEFT),
+        orderOf(nbt.getString(PENDING)),
+        nbt.getInt(REVERSE_LEFT));
+  }
+
+  private static TimelineOrder orderOf(String name) {
+    for (TimelineOrder order : TimelineOrder.values()) {
+      if (order.name().equals(name)) {
+        return order;
+      }
+    }
+    return null;
   }
 }

@@ -42,4 +42,8 @@ public record CircuitSettings(int maxParts, int partsPerRedstone) {
     root.addProperty(KEY_MAX_PARTS, maxParts);
     root.addProperty(KEY_PARTS_PER_REDSTONE, partsPerRedstone);
   }
+
+  public int redstoneFor(final int parts) {
+    return Math.max(1, Math.ceilDiv(parts, partsPerRedstone));
+  }
 }

@@ -18,16 +18,36 @@ public final class LightningCharge {
 
   public static void struck(ServerWorld world, BlockPos rod) {
     int charge = Hardwired.SERVER_CONFIG.power().lightningCharge();
-    List<ChargeStore> cells = new ArrayList<>(ChargeNetwork.cellsFor(world, rod));
-    ChargeNetwork.cellsOnSpansAt(world, rod.down()).stream()
+    List<ChargeStore> cells = new ArrayList<>(cellsFor(world, rod));
+    cellsOnSpansAt(world, rod.down()).stream()
         .filter(cell -> !cells.contains(cell))
         .forEach(cells::add);
-    if (ChargeLedger.fill(cells, charge) > 0) {
+    if (fill(cells, charge) > 0) {
       ModCriteria.DEVICE.triggerNear(world, rod, ModCriteria.LIGHTNING_CHARGED);
     }
     WireEngine engine = WireEngine.of(world);
     Set<WireNetwork> struck = new HashSet<>(engine.power().networksAt(rod));
     struck.addAll(engine.grid().spanNetworksAt(rod.down()));
     Switchboard.of(world).crackle(engine.power().gridOf(struck));
+  }
+
+  static int fill(List<? extends ChargeStore> stores, int amount) {
+    int remaining = Math.max(amount, 0);
+    for (ChargeStore store : stores) {
+      remaining -= store.fill(remaining);
+    }
+    return amount - remaining;
+  }
+
+  private static List<ChargeStore> cellsFor(ServerWorld world, BlockPos pos) {
+    return WireEngine.of(world).allOnNetwork(pos, ChargeStore.class).stream()
+        .filter(ChargeStore::acceptsEarnings)
+        .toList();
+  }
+
+  private static List<ChargeStore> cellsOnSpansAt(ServerWorld world, BlockPos top) {
+    return WireEngine.of(world).allOnSpansAt(top, ChargeStore.class).stream()
+        .filter(ChargeStore::acceptsEarnings)
+        .toList();
   }
 }

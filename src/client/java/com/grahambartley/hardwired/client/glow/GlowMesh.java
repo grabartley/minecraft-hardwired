@@ -23,6 +23,21 @@ final class GlowMesh {
     {false, false}, {false, true}, {true, true}, {true, false}
   };
 
+  @FunctionalInterface
+  interface VertexSink {
+    void vertex(float x, float y, float z, float red, float green, float blue, float strength);
+  }
+
+  interface Surfaces extends GlowField.LightCost {
+    boolean isSolid(BlockPos pos);
+
+    List<Box> partBoxes(BlockPos pos);
+
+    boolean showsSide(BlockPos pos, Direction side);
+
+    float daylight(BlockPos pos);
+  }
+
   private final BlockPos anchor;
   private final FloatArrayList vertices = new FloatArrayList();
 
@@ -30,7 +45,7 @@ final class GlowMesh {
     this.anchor = anchor;
   }
 
-  static GlowMesh build(List<Glow> glows, GlowSurfaces surfaces) {
+  static GlowMesh build(List<Glow> glows, Surfaces surfaces) {
     if (glows.isEmpty()) {
       return EMPTY;
     }
@@ -51,7 +66,7 @@ final class GlowMesh {
     return anchor;
   }
 
-  void forEachVertex(GlowVertexSink sink) {
+  void forEachVertex(VertexSink sink) {
     for (int start = 0; start < vertices.size(); start += FLOATS_PER_VERTEX) {
       sink.vertex(
           vertices.getFloat(start + POSITION),
@@ -64,7 +79,7 @@ final class GlowMesh {
     }
   }
 
-  private void addCell(GlowField field, GlowSurfaces surfaces, BlockPos cell) {
+  private void addCell(GlowField field, Surfaces surfaces, BlockPos cell) {
     float daylight = surfaces.daylight(cell);
     for (Direction side : Direction.values()) {
       BlockPos neighbour = cell.offset(side);
@@ -74,7 +89,7 @@ final class GlowMesh {
     }
     for (Box box : surfaces.partBoxes(cell)) {
       for (Direction side : Direction.values()) {
-        if (!PartShapes.reachesCellEdge(box, side) || surfaces.showsSide(cell, side)) {
+        if (!reachesCellEdge(box, side) || surfaces.showsSide(cell, side)) {
           addFace(field, box.offset(cell), side, daylight);
         }
       }
@@ -126,5 +141,11 @@ final class GlowMesh {
     out[start + HUE + 1] = light[GlowField.GREEN] / total;
     out[start + HUE + 2] = light[GlowField.BLUE] / total;
     out[start + STRENGTH] = GlowColor.strength(weight, daylight);
+  }
+
+  static boolean reachesCellEdge(Box box, Direction side) {
+    return side.getDirection() == Direction.AxisDirection.POSITIVE
+        ? box.getMax(side.getAxis()) >= 1D
+        : box.getMin(side.getAxis()) <= 0D;
   }
 }

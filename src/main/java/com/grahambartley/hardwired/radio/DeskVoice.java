@@ -7,6 +7,8 @@ import com.grahambartley.hardwired.block.SoundingBlockEntity;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.network.VoiceFramePayload;
+import com.grahambartley.hardwired.radio.StreamPicker.Candidate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -40,7 +42,7 @@ public final class DeskVoice {
         || !desk.mic().accepts(player.getUuid(), frame.adpcm().length, Util.getMeasuringTimeMs())) {
       return;
     }
-    if (!StationRegistry.of(world).audience().tunedTo(panel).isEmpty()) {
+    if (!StationRegistry.of(world).tunedTo(panel).isEmpty()) {
       ModCriteria.DEVICE.trigger(player, ModCriteria.LIVE_MIC);
     }
     for (ServerPlayerEntity listener : listeners(world, panel, player)) {
@@ -53,22 +55,19 @@ public final class DeskVoice {
   public static List<ServerPlayerEntity> listeners(
       ServerWorld world, BlockPos panel, ServerPlayerEntity speaker) {
     RadioSettings settings = Hardwired.SERVER_CONFIG.radio();
-    Set<SoundingBlockEntity> tuned = StationRegistry.of(world).audience().tunedTo(panel);
+    Set<SoundingBlockEntity> tuned = StationRegistry.of(world).tunedTo(panel);
     if (tuned.isEmpty()) {
       return List.of();
     }
-    List<VoiceAudience.Device> devices =
-        tuned.stream()
-            .map(
-                device -> {
-                  Vec3d at = Vec3d.ofCenter(device.getPos());
-                  return new VoiceAudience.Device(at.x, at.y, at.z, device.hearing(settings));
-                })
-            .toList();
     return world.getPlayers(
-        listener ->
-            listener != speaker
-                && VoiceAudience.hears(listener.getX(), listener.getY(), listener.getZ(), devices));
+        listener -> listener != speaker && hearsAny(tuned, listener.getPos(), settings));
+  }
+
+  static boolean hearsAny(
+      Collection<SoundingBlockEntity> devices, Vec3d listener, RadioSettings settings) {
+    return devices.stream()
+        .map(device -> Candidate.of(device, listener, settings))
+        .anyMatch(Candidate::isHeard);
   }
 
   public static void beat(ServerWorld world, BroadcastDeskBlockEntity desk) {

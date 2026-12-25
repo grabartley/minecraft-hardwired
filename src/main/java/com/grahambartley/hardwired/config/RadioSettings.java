@@ -1,6 +1,8 @@
 package com.grahambartley.hardwired.config;
 
 import com.google.gson.JsonObject;
+import java.util.Optional;
+import net.minecraft.text.Text;
 
 public record RadioSettings(
     int towerMinMasts,
@@ -42,6 +44,7 @@ public record RadioSettings(
   static final String KEY_UNDERGROUND_FREE_DEPTH = "undergroundFreeDepth";
   static final String KEY_UNDERGROUND_LOSS_DEPTH = "undergroundLossDepth";
   static final String KEY_VOICE_BROADCASTS = "voiceBroadcasts";
+  static final String REFUSED_TOWER_MASTS = "config.hardwired.refused.towermasts";
 
   public RadioSettings {
     towerMinMasts = ConfigBounds.clamp(towerMinMasts, TOWER_MIN_MASTS_MIN, TOWER_MIN_MASTS_MAX);
@@ -57,10 +60,6 @@ public record RadioSettings(
     undergroundLossDepth =
         ConfigBounds.clamp(
             undergroundLossDepth, UNDERGROUND_LOSS_DEPTH_MIN, UNDERGROUND_LOSS_DEPTH_MAX);
-  }
-
-  public boolean towerMastsInOrder() {
-    return towerMinMasts <= towerMaxMasts;
   }
 
   public RadioSettings withTowerMinMasts(final int value) {
@@ -230,5 +229,11 @@ public record RadioSettings(
     root.addProperty(KEY_UNDERGROUND_FREE_DEPTH, undergroundFreeDepth);
     root.addProperty(KEY_UNDERGROUND_LOSS_DEPTH, undergroundLossDepth);
     root.addProperty(KEY_VOICE_BROADCASTS, voiceBroadcasts);
+  }
+
+  public Optional<Text> refusal() {
+    return towerMinMasts <= towerMaxMasts
+        ? Optional.empty()
+        : Optional.of(Text.translatable(REFUSED_TOWER_MASTS, towerMinMasts, towerMaxMasts));
   }
 }

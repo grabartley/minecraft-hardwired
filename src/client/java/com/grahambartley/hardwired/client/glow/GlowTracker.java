@@ -3,7 +3,11 @@ package com.grahambartley.hardwired.client.glow;
 import com.grahambartley.hardwired.light.Glow;
 import com.grahambartley.hardwired.light.GlowSource;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.Util;
@@ -20,10 +24,42 @@ final class GlowTracker {
   private static final int CHECK_TICKS = 5;
   private static final int REBUILD_TICKS = 20;
 
-  private final GlowBuildSlot<GlowMesh> slot = new GlowBuildSlot<>(GlowMesh.EMPTY);
+  private final BuildSlot<GlowMesh> slot = new BuildSlot<>(GlowMesh.EMPTY);
   private final GlowClock clock = new GlowClock(CHECK_TICKS, REBUILD_TICKS);
   private List<Glow> shown = List.of();
   private ClientWorld world;
+
+  static final class BuildSlot<T> {
+    private final T empty;
+    private T current;
+    private CompletableFuture<T> pending;
+
+    BuildSlot(T empty) {
+      this.empty = empty;
+      this.current = empty;
+    }
+
+    T current() {
+      if (pending != null && pending.isDone()) {
+        current = pending.join();
+        pending = null;
+      }
+      return current;
+    }
+
+    boolean isBusy() {
+      return pending != null;
+    }
+
+    void build(Supplier<T> task, Executor executor) {
+      pending = CompletableFuture.supplyAsync(task, executor);
+    }
+
+    void clear() {
+      current = empty;
+      pending = null;
+    }
+  }
 
   GlowMesh mesh(ClientWorld current, BlockPos center) {
     if (current != world) {
@@ -45,15 +81,15 @@ final class GlowTracker {
   }
 
   private void refresh(BlockPos center) {
-    List<Glow> glows = GlowSources.nearest(glowsAround(center), center, MAX_GLOWS);
+    List<Glow> glows = nearest(glowsAround(center), center, MAX_GLOWS);
     if (clock.rebuildDue(world.getTime(), !glows.equals(shown))) {
       shown = glows;
-      GlowSurfaces surfaces = new WorldGlowSurfaces(world);
+      GlowMesh.Surfaces surfaces = new WorldGlowSurfaces(world);
       slot.build(() -> buildSafely(glows, surfaces), Util.getMainWorkerExecutor());
     }
   }
 
-  private static GlowMesh buildSafely(List<Glow> glows, GlowSurfaces surfaces) {
+  private static GlowMesh buildSafely(List<Glow> glows, GlowMesh.Surfaces surfaces) {
     try {
       return GlowMesh.build(glows, surfaces);
     } catch (RuntimeException ex) {
@@ -75,5 +111,14 @@ final class GlowTracker {
       }
     }
     return glows;
+  }
+
+  static List<Glow> nearest(List<Glow> glows, BlockPos center, int limit) {
+    return glows.stream()
+        .sorted(
+            Comparator.comparingDouble((Glow glow) -> glow.pos().getSquaredDistance(center))
+                .thenComparingLong(glow -> glow.pos().asLong()))
+        .limit(limit)
+        .toList();
   }
 }

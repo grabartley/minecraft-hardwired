@@ -73,7 +73,7 @@ public final class LampBlockEntity extends BlockEntity implements GlowSource {
     if (ownLook == null) {
       return networkLook;
     }
-    if (LampLookRule.ownLookStands(ownLook, ownStamp, networkLook, networkStamp)) {
+    if (ownLookStands(ownLook, ownStamp, networkLook, networkStamp)) {
       return ownLook;
     }
     ownLook = null;
@@ -153,5 +153,9 @@ public final class LampBlockEntity extends BlockEntity implements GlowSource {
   @Override
   public Packet<ClientPlayPacketListener> toUpdatePacket() {
     return BlockEntityUpdateS2CPacket.create(this);
+  }
+
+  static boolean ownLookStands(LampLook own, long ownStamp, LampLook network, long networkStamp) {
+    return own != null && (network == null || ownStamp > networkStamp);
   }
 }

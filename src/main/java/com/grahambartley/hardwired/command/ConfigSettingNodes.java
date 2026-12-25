@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.command;
 
 import com.grahambartley.hardwired.Hardwired;
-import com.grahambartley.hardwired.config.ConfigRefusals;
 import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.server.ServerConfigService;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -71,7 +70,7 @@ final class ConfigSettingNodes {
       final String label,
       final String displayValue) {
     final ServerCommandSource source = ctx.getSource();
-    final Optional<Text> refusal = ConfigRefusals.of(updated);
+    final Optional<Text> refusal = updated.radio().refusal();
     if (refusal.isPresent()) {
       source.sendError(refusal.get());
       return 0;

@@ -1,5 +1,6 @@
 package com.grahambartley.hardwired.device;
 
+import com.grahambartley.hardwired.radio.StreamPicker.Candidate;
 import java.util.List;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.BlockPos;
@@ -16,8 +17,7 @@ public final class IntercomLine {
   }
 
   public static boolean reaches(Vec3d listener, List<BlockPos> intercoms, int range) {
-    double reach = (double) range * range;
     return intercoms.stream()
-        .anyMatch(intercom -> Vec3d.ofCenter(intercom).squaredDistanceTo(listener) <= reach);
+        .anyMatch(intercom -> Candidate.at(intercom, intercom, listener, range).isHeard());
   }
 }

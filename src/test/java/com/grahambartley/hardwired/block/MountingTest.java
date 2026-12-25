@@ -2,21 +2,15 @@ package com.grahambartley.hardwired.block;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import net.minecraft.block.enums.BlockFace;
 import net.minecraft.util.math.Direction;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class MountingTest {
-
-  @BeforeAll
-  static void bootstrap() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
-  }
 
   @ParameterizedTest(name = "{0} gives {1}")
   @CsvSource({"UP,CEILING", "DOWN,FLOOR", "NORTH,WALL", "EAST,WALL", "SOUTH,WALL", "WEST,WALL"})

@@ -3,12 +3,11 @@ package com.grahambartley.hardwired.wire;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSetType;
@@ -21,10 +20,12 @@ import net.minecraft.state.property.IntProperty;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class DoorCellsTest {
 
   private static final IntProperty COLUMN = IntProperty.of("column", 0, 9);
@@ -46,8 +47,6 @@ class DoorCellsTest {
 
   @BeforeAll
   static void boot() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
     wideDoor = new WideDoor();
     otherWideDoor = new WideDoor();
   }

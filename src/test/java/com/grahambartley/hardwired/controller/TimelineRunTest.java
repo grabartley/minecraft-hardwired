@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import net.minecraft.nbt.NbtCompound;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -20,6 +21,7 @@ class TimelineRunTest {
   private static final Timeline DOOR =
       new Timeline(List.of(new TimelineStep(1, WAIT), new TimelineStep(3, WAIT)), 0);
   private static final Timeline SELF_CLOSING = new Timeline(DOOR.steps(), 10);
+  private static final Timeline REVERSING_DOOR = new Timeline(DOOR.steps(), 100);
 
   private static List<Integer> outputsOver(TimelineRun run, Timeline timeline, int ticks) {
     List<Integer> seen = new ArrayList<>();
@@ -267,5 +269,74 @@ class TimelineRunTest {
     TimelineRun run = TimelineRun.restored(DOOR, position, travel, ticksLeft, pending, reverseLeft);
     assertEquals(expectedPosition, run.position());
     assertEquals(running, run.isRunning());
+  }
+
+  private static Stream<Arguments> oneColour() {
+    return Stream.of(
+        Arguments.of(false, false, null),
+        Arguments.of(false, true, TimelineOrder.FORWARD),
+        Arguments.of(true, true, null),
+        Arguments.of(true, false, TimelineOrder.BACKWARD));
+  }
+
+  @ParameterizedTest(name = "was {0}, now {1}: {2}")
+  @MethodSource("oneColour")
+  void oneColourRunsForwardsOnAndBackwardsOff(boolean was, boolean now, TimelineOrder expected) {
+    assertEquals(expected, TimelineRun.orderFor(true, was, was, now, now));
+  }
+
+  private static Stream<Arguments> twoColours() {
+    return Stream.of(
+        Arguments.of(false, false, true, false, TimelineOrder.FORWARD),
+        Arguments.of(false, false, false, true, TimelineOrder.BACKWARD),
+        Arguments.of(false, false, true, true, TimelineOrder.BACKWARD),
+        Arguments.of(true, false, false, false, null),
+        Arguments.of(false, true, false, false, null),
+        Arguments.of(true, true, true, true, null));
+  }
+
+  @ParameterizedTest(name = "open {0} to {2}, close {1} to {3}: {4}")
+  @MethodSource("twoColours")
+  void twoColoursActOnlyWhenTurnedOn(
+      boolean wasOpen, boolean wasClose, boolean open, boolean close, TimelineOrder expected) {
+    assertEquals(expected, TimelineRun.orderFor(false, wasOpen, wasClose, open, close));
+  }
+
+  private static Stream<Arguments> places() {
+    return Stream.of(
+        Arguments.of(0, null, 0, null, 0),
+        Arguments.of(1, TimelineOrder.FORWARD, 7, null, 0),
+        Arguments.of(1, TimelineOrder.FORWARD, 7, TimelineOrder.BACKWARD, 0),
+        Arguments.of(1, TimelineOrder.BACKWARD, 3, TimelineOrder.STOP, 0),
+        Arguments.of(2, null, 0, null, 55));
+  }
+
+  @ParameterizedTest(name = "position {0}, {1}, pending {3}")
+  @MethodSource("places")
+  void thePlaceSurvivesASave(
+      int position, TimelineOrder travel, int ticksLeft, TimelineOrder pending, int reverseLeft) {
+    TimelineRun run =
+        TimelineRun.restored(REVERSING_DOOR, position, travel, ticksLeft, pending, reverseLeft);
+    TimelineRun read = TimelineRun.read(run.write(), REVERSING_DOOR);
+    assertEquals(run.position(), read.position());
+    assertEquals(run.travel(), read.travel());
+    assertEquals(run.ticksLeft(), read.ticksLeft());
+    assertEquals(run.pending(), read.pending());
+    assertEquals(run.reverseLeft(), read.reverseLeft());
+  }
+
+  @Test
+  void aNewControllerHasNoSavedRun() {
+    TimelineRun read = TimelineRun.read(new NbtCompound(), REVERSING_DOOR);
+    assertEquals(0, read.position());
+    assertFalse(read.isRunning());
+  }
+
+  @Test
+  void anUnknownOrderNameIsIgnored() {
+    NbtCompound nbt = new NbtCompound();
+    nbt.putString("travel", "SIDEWAYS");
+    nbt.putInt("ticks_left", 4);
+    assertFalse(TimelineRun.read(nbt, REVERSING_DOOR).isRunning());
   }
 }

@@ -264,12 +264,11 @@ public class VoiceGameTest implements FabricGameTest {
           BlockPos panel = context.getAbsolutePos(PANEL);
           StationRegistry stations = StationRegistry.of(context.getWorld());
           context.assertTrue(
-              stations.audience().tunedTo(panel).contains(radio(context)),
+              stations.tunedTo(panel).contains(radio(context)),
               "the Radio must be in the audience");
           var radio = radio(context);
           context.setBlockState(RADIO, net.minecraft.block.Blocks.AIR);
-          context.assertFalse(
-              stations.audience().tunedTo(panel).contains(radio), "a broken Radio must leave");
+          context.assertFalse(stations.tunedTo(panel).contains(radio), "a broken Radio must leave");
           player.leave();
           context.complete();
         });

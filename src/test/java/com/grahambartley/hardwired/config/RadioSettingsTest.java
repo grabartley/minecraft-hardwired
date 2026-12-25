@@ -1,9 +1,14 @@
 package com.grahambartley.hardwired.config;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import java.util.Optional;
+import net.minecraft.text.Text;
+import net.minecraft.text.TranslatableTextContent;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -68,13 +73,6 @@ class RadioSettingsTest {
     assertEquals(voice, RadioSettings.fromJson(new ConfigJsonFields(root)).voiceBroadcasts());
   }
 
-  @ParameterizedTest(name = "min {0} and max {1} in order: {2}")
-  @CsvSource({"5,32,true", "32,32,true", "1,1,true", "33,32,false", "40,33,false", "64,1,false"})
-  void towerMastsAreInOrderWhenTheMinimumIsNotAboveTheMaximum(int min, int max, boolean inOrder) {
-    RadioSettings s = RadioSettings.DEFAULTS.withTowerMaxMasts(max).withTowerMinMasts(min);
-    assertEquals(inOrder, s.towerMastsInOrder());
-  }
-
   @ParameterizedTest(name = "a file with min {0} and max {1} loads as {2}..{1}")
   @CsvSource({"40,33,33", "64,1,1", "33,32,32", "32,32,32", "5,32,5"})
   void aFileWithTheMinimumAboveTheMaximumLoadsInOrder(int min, int max, int loadedMin) {
@@ -84,6 +82,21 @@ class RadioSettingsTest {
     RadioSettings loaded = RadioSettings.fromJson(new ConfigJsonFields(root));
     assertEquals(loadedMin, loaded.towerMinMasts());
     assertEquals(max, loaded.towerMaxMasts());
-    assertTrue(loaded.towerMastsInOrder());
+    assertTrue(loaded.refusal().isEmpty());
+  }
+
+  @ParameterizedTest(name = "min {0} and max {1} refused: {2}")
+  @CsvSource({"5,32,false", "32,32,false", "1,128,false", "33,32,true", "40,33,true", "64,1,true"})
+  void aTowerMinimumAboveTheMaximumIsRefused(int min, int max, boolean refused) {
+    RadioSettings settings = RadioSettings.DEFAULTS.withTowerMaxMasts(max).withTowerMinMasts(min);
+    Optional<Text> refusal = settings.refusal();
+    assertEquals(refused, refusal.isPresent());
+    refusal.ifPresent(
+        text -> {
+          TranslatableTextContent content =
+              assertInstanceOf(TranslatableTextContent.class, text.getContent());
+          assertEquals(RadioSettings.REFUSED_TOWER_MASTS, content.getKey());
+          assertArrayEquals(new Object[] {min, max}, content.getArgs());
+        });
   }
 }

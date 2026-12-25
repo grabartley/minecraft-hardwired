@@ -4,8 +4,13 @@ import com.grahambartley.hardwired.config.ClientSettingsStore;
 import com.grahambartley.hardwired.phone.LineStatus;
 import com.grahambartley.hardwired.phone.RingCadence;
 import com.grahambartley.hardwired.registry.ModSounds;
+import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.sound.MovingSoundInstance;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 
 final class LineTones {
@@ -21,9 +26,33 @@ final class LineTones {
   private static final int DIAL_TICKS = 20;
   private static final double LINE_HISS = 0.12;
 
+  private static final class Hiss extends MovingSoundInstance {
+    private final DoubleSupplier loudness;
+    private final BooleanSupplier live;
+
+    Hiss(DoubleSupplier loudness, BooleanSupplier live) {
+      super(ModSounds.RADIO_HISS, SoundCategory.BLOCKS, SoundInstance.createRandom());
+      this.loudness = loudness;
+      this.live = live;
+      repeat = true;
+      relative = true;
+      attenuationType = AttenuationType.NONE;
+      volume = (float) loudness.getAsDouble();
+    }
+
+    @Override
+    public void tick() {
+      if (!live.getAsBoolean()) {
+        setDone();
+        return;
+      }
+      volume = (float) loudness.getAsDouble();
+    }
+  }
+
   private long ticks;
   private LineStatus playing;
-  private LineHiss hiss;
+  private Hiss hiss;
 
   static Tone toneAt(LineStatus status, long ticks) {
     if (status == LineStatus.RINGING_OUT && RingCadence.strokeStarting(ticks, false) > 0) {
@@ -47,7 +76,7 @@ final class LineTones {
     if (status == LineStatus.CONNECTED
         && (hiss == null || !client.getSoundManager().isPlaying(hiss))) {
       hiss =
-          new LineHiss(
+          new Hiss(
               () -> hissLoudness(ClientSettingsStore.radio().radioNoisePercent()),
               () -> playing == LineStatus.CONNECTED);
       client.getSoundManager().play(hiss);

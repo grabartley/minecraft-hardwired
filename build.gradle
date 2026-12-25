@@ -24,6 +24,10 @@ mod {
 	neverBundledModIds.add 'hardwired_gametest'
 }
 
+configurations {
+	clientTestImplementation.extendsFrom testImplementation
+}
+
 dependencies {
 	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
