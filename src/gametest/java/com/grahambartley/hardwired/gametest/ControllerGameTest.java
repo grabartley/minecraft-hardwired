@@ -17,6 +17,9 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayerSpec;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -355,7 +358,7 @@ public class ControllerGameTest implements FabricGameTest {
   public void savingATimelineNeedsReachAndBuildRights(TestContext context) {
     context.setBlockState(CONTROLLER, ModBlocks.CONTROLLER);
     ControllerBlockEntity controller = context.getBlockEntity(CONTROLLER);
-    ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
+    ServerPlayerEntity player = TestPlayers.join(context, TestPlayerSpec.at(CONTROLLER).creative());
     BlockPos target = context.getAbsolutePos(CONTROLLER);
     ControllerSetPayload save = new ControllerSetPayload(target, DOOR);
 
@@ -377,7 +380,7 @@ public class ControllerGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
   public void movingAPistonEarnsNowYouSeeMe(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, at(7, 7));
+    ServerPlayerEntity player = TestPlayers.join(context, at(7, 7));
     buildDoor(context, DOOR);
     context.waitAndRun(
         SETTLE_TICKS,
@@ -387,9 +390,9 @@ public class ControllerGameTest implements FabricGameTest {
               SETTLE_TICKS,
               () -> {
                 context.assertTrue(
-                    player.hasEarned(NOW_YOU_SEE_ME), "moving a piston must earn it");
-                player.leave();
-                context.complete();
+                    TestAdvancements.hasEarned(player, NOW_YOU_SEE_ME),
+                    "moving a piston must earn it");
+                TestPlayers.finish(context, player);
               });
         });
   }

@@ -23,6 +23,7 @@ import com.grahambartley.hardwired.wire.LampLook;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
 import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
@@ -114,13 +116,13 @@ public class PowerStopGameTest implements FabricGameTest {
     context.setBlockState(SWITCH, floorMounted(ModBlocks.WALL_SWITCH, false));
     context.setBlockState(LAMP, floorMounted(ModBlocks.MAIN_PANEL, false));
     layRun(context, 3, 5, 1, Hue.PLAIN);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, at(4, 3));
+    ServerPlayerEntity player = TestPlayers.join(context, at(4, 3));
     context.waitAndRun(
         SETTLE,
         () -> {
           boolean worked =
               MainPanelActions.perform(
-                  player.player(),
+                  player,
                   new MainPanelActionPayload(
                       context.getAbsolutePos(LAMP),
                       context.getAbsolutePos(SWITCH),
@@ -128,8 +130,7 @@ public class PowerStopGameTest implements FabricGameTest {
                       LampLook.DEFAULT));
           context.assertFalse(worked, "a dark panel must refuse its actions");
           context.expectBlockProperty(SWITCH, MountedDeviceBlock.POWERED, false);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 

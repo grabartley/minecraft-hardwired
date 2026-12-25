@@ -17,6 +17,7 @@ import com.grahambartley.hardwired.device.PanelMemory;
 import com.grahambartley.hardwired.device.PanelRoster;
 import com.grahambartley.hardwired.device.PanelRow;
 import com.grahambartley.hardwired.network.MainPanelActionPayload;
+import com.grahambartley.hardwired.network.MainPanelViewPayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.LampLook;
@@ -24,6 +25,9 @@ import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireViewer;
+import com.grahambartley.shared.gametest.ReceivedPackets;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -31,6 +35,7 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
@@ -111,13 +116,6 @@ public class MainPanelGameTest implements FabricGameTest {
         "lamp shows " + lamp.color() + " " + lamp.brightness() + ", wanted " + look);
   }
 
-  private static void finish(TestContext context, ConnectedTestPlayer... players) {
-    for (ConnectedTestPlayer player : players) {
-      player.leave();
-    }
-    context.complete();
-  }
-
   @GameTest(templateName = BENCH)
   public void thePanelListsEveryDeviceOnItsNetwork(TestContext context) {
     buildHouse(context, null);
@@ -140,90 +138,94 @@ public class MainPanelGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void opensWithAViewAndAnswersARefresh(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           BlockPos panel = context.getAbsolutePos(PANEL);
-          MainPanelActions.open(player.player(), panel);
-          MainPanelActions.act(player.player(), MainPanelActionPayload.refresh(panel));
-          var views = player.panelViews();
+          MainPanelActions.open(player, panel);
+          MainPanelActions.act(player, MainPanelActionPayload.refresh(panel));
+          var views = ReceivedPackets.payloads(player, MainPanelViewPayload.class);
           context.assertTrue(views.size() == 2, "two views must be sent, got " + views.size());
           context.assertTrue(views.get(0).open(), "the first view opens the screen");
           context.assertFalse(views.get(1).open(), "a refresh must not reopen the screen");
           context.assertTrue(views.get(1).rows().size() == 3, "the view must list three devices");
-          finish(context, player);
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH)
   public void aClickRightAfterARefreshIsNotDropped(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           BlockPos panel = context.getAbsolutePos(PANEL);
-          MainPanelActions.act(player.player(), MainPanelActionPayload.refresh(panel));
+          MainPanelActions.act(player, MainPanelActionPayload.refresh(panel));
           MainPanelActions.act(
-              player.player(),
+              player,
               new MainPanelActionPayload(
                   panel, context.getAbsolutePos(SWITCH), PanelAction.TOGGLE, LampLook.DEFAULT));
           context.assertTrue(
-              player.panelViews().size() == 2, "the click must be answered as well as the refresh");
-          finish(context, player);
+              ReceivedPackets.payloads(player, MainPanelViewPayload.class).size() == 2,
+              "the click must be answered as well as the refresh");
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH)
   public void aSecondOpenInOneBeatSendsNoSecondView(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           BlockPos panel = context.getAbsolutePos(PANEL);
-          MainPanelActions.open(player.player(), panel);
-          MainPanelActions.open(player.player(), panel);
-          context.assertTrue(player.panelViews().size() == 1, "one view for a double click");
-          finish(context, player);
+          MainPanelActions.open(player, panel);
+          MainPanelActions.open(player, panel);
+          context.assertTrue(
+              ReceivedPackets.payloads(player, MainPanelViewPayload.class).size() == 1,
+              "one view for a double click");
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH)
   public void aListingThatChangesNothingLeavesTheChunkClean(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           BlockPos panel = context.getAbsolutePos(PANEL);
           WorldChunk chunk = context.getWorld().getWorldChunk(panel);
           chunk.setNeedsSaving(false);
-          MainPanelActions.open(player.player(), panel);
+          MainPanelActions.open(player, panel);
           context.assertTrue(chunk.needsSaving(), "new devices must be saved");
           chunk.setNeedsSaving(false);
-          MainPanelActions.act(player.player(), MainPanelActionPayload.refresh(panel));
+          MainPanelActions.act(player, MainPanelActionPayload.refresh(panel));
           context.assertFalse(chunk.needsSaving(), "an unchanged listing has nothing to save");
-          finish(context, player);
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH)
   public void aDistantRefreshGetsNoAnswer(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, at(1, 3).add(60, 0, 0));
-    MainPanelActions.act(
-        player.player(), MainPanelActionPayload.refresh(context.getAbsolutePos(PANEL)));
-    context.assertTrue(player.panelViews().isEmpty(), "out of reach must see nothing");
-    finish(context, player);
+    ServerPlayerEntity player = TestPlayers.join(context, at(1, 3).add(60, 0, 0));
+    MainPanelActions.act(player, MainPanelActionPayload.refresh(context.getAbsolutePos(PANEL)));
+    context.assertTrue(
+        ReceivedPackets.payloads(player, MainPanelViewPayload.class).isEmpty(),
+        "out of reach must see nothing");
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
   public void theScreenFlipsSwitchesSetsLampsAndRunsControllers(TestContext context) {
     TestPower.keepFed(context);
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     ControllerBlockEntity controller = context.getBlockEntity(CONTROLLER);
     controller.setProgram(
         new ControllerProgram(
@@ -233,20 +235,18 @@ public class MainPanelGameTest implements FabricGameTest {
         SETTLE_TICKS,
         () -> {
           MainPanelActions.perform(
-              player.player(), order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
+              player, order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
           context.expectBlockProperty(SWITCH, MountedDeviceBlock.POWERED, true);
+          MainPanelActions.perform(player, order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
           MainPanelActions.perform(
-              player.player(), order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
-          MainPanelActions.perform(
-              player.player(), order(context, CONTROLLER, PanelAction.TOGGLE, LampLook.DEFAULT));
+              player, order(context, CONTROLLER, PanelAction.TOGGLE, LampLook.DEFAULT));
           context.assertTrue(controller.run().isRunning(), "the panel must run the Controller");
           context.waitAndRun(
               LAMP_SETTLE_TICKS,
               () -> {
                 assertLamp(context, RED_DIM);
                 context.expectBlockProperty(LAMP, AbstractLampBlock.LEVEL, RED_DIM.brightness());
-                context.complete();
-                player.leave();
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -255,12 +255,11 @@ public class MainPanelGameTest implements FabricGameTest {
   public void aLampKeepsItsOwnLookThroughASwitchFlip(TestContext context) {
     TestPower.keepFed(context);
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
-          MainPanelActions.perform(
-              player.player(), order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
+          MainPanelActions.perform(player, order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
           context.useBlock(SWITCH);
           context.waitAndRun(
               LAMP_SETTLE_TICKS,
@@ -276,7 +275,7 @@ public class MainPanelGameTest implements FabricGameTest {
                             assertLamp(context, RED_DIM);
                             context.expectBlockProperty(
                                 LAMP, AbstractLampBlock.LEVEL, RED_DIM.brightness());
-                            finish(context, player);
+                            TestPlayers.finish(context, player);
                           });
                     });
               });
@@ -286,24 +285,23 @@ public class MainPanelGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void aDistantPlayerCannotAct(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, at(1, 3).add(60, 0, 0));
+    ServerPlayerEntity player = TestPlayers.join(context, at(1, 3).add(60, 0, 0));
     boolean acted =
         MainPanelActions.perform(
-            player.player(), order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
+            player, order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
     context.assertFalse(acted, "out of reach must be refused");
     context.expectBlockProperty(SWITCH, MountedDeviceBlock.POWERED, false);
-    finish(context, player);
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
   public void aPlayerWhoCannotBuildCanLookButNotAct(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
-    player.player().getAbilities().allowModifyWorld = false;
-    MainPanelActions.perform(
-        player.player(), order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
+    player.getAbilities().allowModifyWorld = false;
+    MainPanelActions.perform(player, order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
     context.expectBlockProperty(SWITCH, MountedDeviceBlock.POWERED, false);
-    finish(context, player);
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
@@ -311,29 +309,29 @@ public class MainPanelGameTest implements FabricGameTest {
     buildHouse(context, null);
     BlockPos stray = at(3, 5);
     context.setBlockState(stray, floor(ModBlocks.WALL_SWITCH));
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
-    MainPanelActions.perform(
-        player.player(), order(context, stray, PanelAction.TOGGLE, LampLook.DEFAULT));
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
+    MainPanelActions.perform(player, order(context, stray, PanelAction.TOGGLE, LampLook.DEFAULT));
     context.expectBlockProperty(stray, MountedDeviceBlock.POWERED, false);
-    finish(context, player);
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
   public void sealedWireStaysHiddenFromStrangers(TestContext context) {
     UUID owner = UUID.randomUUID();
     buildHouse(context, owner);
-    ConnectedTestPlayer stranger = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity stranger = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           context.assertTrue(
-              listFor(context, stranger.id()).rows().isEmpty(), "a stranger must list nothing");
+              listFor(context, stranger.getUuid()).rows().isEmpty(),
+              "a stranger must list nothing");
           context.assertTrue(
               listFor(context, owner).rows().size() == 3, "the owner must list everything");
           MainPanelActions.perform(
-              stranger.player(), order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
+              stranger, order(context, SWITCH, PanelAction.TOGGLE, LampLook.DEFAULT));
           context.expectBlockProperty(SWITCH, MountedDeviceBlock.POWERED, false);
-          finish(context, stranger);
+          TestPlayers.finish(context, stranger);
         });
   }
 
@@ -368,20 +366,18 @@ public class MainPanelGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
   public void twoPlayersOnOneLampLeaveTheLastChange(TestContext context) {
     buildHouse(context, null);
-    ConnectedTestPlayer first = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
-    ConnectedTestPlayer second = ConnectedTestPlayer.joinAt(context, at(2, 3));
+    ServerPlayerEntity first = TestPlayers.join(context, NEAR_PANEL);
+    ServerPlayerEntity second = TestPlayers.join(context, at(2, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
-          MainPanelActions.perform(
-              first.player(), order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
-          MainPanelActions.perform(
-              second.player(), order(context, LAMP, PanelAction.SET_LOOK, BLUE_BRIGHT));
+          MainPanelActions.perform(first, order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
+          MainPanelActions.perform(second, order(context, LAMP, PanelAction.SET_LOOK, BLUE_BRIGHT));
           context.waitAndRun(
               LAMP_SETTLE_TICKS,
               () -> {
                 assertLamp(context, BLUE_BRIGHT);
-                finish(context, first, second);
+                TestPlayers.finish(context, first, second);
               });
         });
   }
@@ -390,18 +386,17 @@ public class MainPanelGameTest implements FabricGameTest {
   public void aControlPanelChangeAfterAMainPanelChangeWins(TestContext context) {
     buildHouse(context, null);
     context.setBlockState(at(2, 1), floor(ModBlocks.CONTROL_PANEL));
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
-          MainPanelActions.perform(
-              player.player(), order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
+          MainPanelActions.perform(player, order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
           engine(context).applyLook(context.getAbsolutePos(LAMP), BLUE_BRIGHT);
           context.waitAndRun(
               LAMP_SETTLE_TICKS,
               () -> {
                 assertLamp(context, BLUE_BRIGHT);
-                finish(context, player);
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -410,18 +405,17 @@ public class MainPanelGameTest implements FabricGameTest {
   public void aMainPanelChangeAfterAControlPanelChangeWins(TestContext context) {
     buildHouse(context, null);
     context.setBlockState(at(2, 1), floor(ModBlocks.CONTROL_PANEL));
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           engine(context).applyLook(context.getAbsolutePos(LAMP), BLUE_BRIGHT);
-          MainPanelActions.perform(
-              player.player(), order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
+          MainPanelActions.perform(player, order(context, LAMP, PanelAction.SET_LOOK, RED_DIM));
           context.waitAndRun(
               LAMP_SETTLE_TICKS,
               () -> {
                 assertLamp(context, RED_DIM);
-                finish(context, player);
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -442,26 +436,27 @@ public class MainPanelGameTest implements FabricGameTest {
     }
     engine(context).lay(cell(context, 7, 2, null));
     engine(context).lay(cell(context, 7, 3, null));
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEAR_PANEL);
+    ServerPlayerEntity player = TestPlayers.join(context, NEAR_PANEL);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           for (int worked = 0; worked < lamps.size() - 1; worked++) {
             for (int repeat = 0; repeat < 2; repeat++) {
               MainPanelActions.perform(
-                  player.player(),
-                  order(context, lamps.get(worked), PanelAction.SET_LOOK, RED_DIM));
+                  player, order(context, lamps.get(worked), PanelAction.SET_LOOK, RED_DIM));
             }
           }
           context.assertTrue(
-              player.stepsEarned(SMART_HOME) == lamps.size() - 1,
-              "seven devices must show seven steps, got " + player.stepsEarned(SMART_HOME));
-          context.assertFalse(player.hasEarned(SMART_HOME), "seven devices are not enough");
+              TestAdvancements.criteriaEarned(player, SMART_HOME) == lamps.size() - 1,
+              "seven devices must show seven steps, got "
+                  + TestAdvancements.criteriaEarned(player, SMART_HOME));
+          context.assertFalse(
+              TestAdvancements.hasEarned(player, SMART_HOME), "seven devices are not enough");
           MainPanelActions.perform(
-              player.player(),
-              order(context, lamps.get(lamps.size() - 1), PanelAction.SET_LOOK, RED_DIM));
-          context.assertTrue(player.hasEarned(SMART_HOME), "the eighth device must earn it");
-          finish(context, player);
+              player, order(context, lamps.get(lamps.size() - 1), PanelAction.SET_LOOK, RED_DIM));
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, SMART_HOME), "the eighth device must earn it");
+          TestPlayers.finish(context, player);
         });
   }
 }

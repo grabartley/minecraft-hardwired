@@ -15,6 +15,7 @@ import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireGridNbt;
 import com.grahambartley.hardwired.wire.WireLaying;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
@@ -345,10 +346,7 @@ public class WireGameTest implements FabricGameTest {
 
   @GameTest(templateName = BENCH)
   public void layingAndRemovingConservesItems(TestContext context) {
-    ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
-    player.getAbilities().creativeMode = false;
-    player.refreshPositionAfterTeleport(
-        net.minecraft.util.math.Vec3d.ofCenter(context.getAbsolutePos(standing(4, 4))));
+    ServerPlayerEntity player = TestPlayers.join(context, standing(4, 4));
     player.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.wire(Hue.PLAIN), 3));
     List<WireFace> faces =
         List.of(

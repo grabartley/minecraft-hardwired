@@ -17,7 +17,10 @@ import com.grahambartley.hardwired.radio.StationRegistry;
 import com.grahambartley.hardwired.radio.VoiceFormat;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.wire.WireEngine;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.AfterBatch;
 import net.minecraft.test.BeforeBatch;
@@ -49,22 +52,22 @@ public class VoiceGameTest implements FabricGameTest {
     Hardwired.SERVER_CONFIG = savedConfig;
   }
 
-  private static ConnectedTestPlayer goOnAir(TestContext context) {
+  private static ServerPlayerEntity goOnAir(TestContext context) {
     buildStation(context, 2000);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     act(context, player, PANEL, DeskAction.TOGGLE_AIR);
     return player;
   }
 
-  private static void send(TestContext context, ConnectedTestPlayer player, byte[] frame) {
-    DeskVoice.frame(player.player(), new VoiceFramePayload(context.getAbsolutePos(PANEL), frame));
+  private static void send(TestContext context, ServerPlayerEntity player, byte[] frame) {
+    DeskVoice.frame(player, new VoiceFramePayload(context.getAbsolutePos(PANEL), frame));
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)
   public void twoPlayersPressingTalkGiveOneSpeaker(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer first = goOnAir(context);
-    ConnectedTestPlayer second = playerAt(context, 4);
+    ServerPlayerEntity first = goOnAir(context);
+    ServerPlayerEntity second = playerAt(context, 4);
     context.waitAndRun(
         ON_AIR_TICKS,
         () -> {
@@ -72,29 +75,28 @@ public class VoiceGameTest implements FabricGameTest {
           act(context, first, PANEL, DeskAction.TAKE_MIC);
           act(context, second, PANEL, DeskAction.TAKE_MIC);
           context.assertTrue(
-              first.id().equals(desk(context).mic().speaker()), "the first press must win");
+              first.getUuid().equals(desk(context).mic().speaker()), "the first press must win");
           act(context, second, PANEL, DeskAction.RELEASE_MIC);
           context.assertTrue(
-              first.id().equals(desk(context).mic().speaker()), "a stranger must not free the mic");
+              first.getUuid().equals(desk(context).mic().speaker()),
+              "a stranger must not free the mic");
           act(context, first, PANEL, DeskAction.RELEASE_MIC);
           act(context, second, PANEL, DeskAction.TAKE_MIC);
           context.assertTrue(
-              second.id().equals(desk(context).mic().speaker()), "a free mic can be taken");
-          first.leave();
-          second.leave();
-          context.complete();
+              second.getUuid().equals(desk(context).mic().speaker()), "a free mic can be taken");
+          TestPlayers.finish(context, first, second);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)
   public void aSealedDeskGivesItsMicOnlyToTheOwner(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer owner = goOnAir(context);
-    ConnectedTestPlayer stranger = playerAt(context, 4);
+    ServerPlayerEntity owner = goOnAir(context);
+    ServerPlayerEntity stranger = playerAt(context, 4);
     WireEngine engine = WireEngine.of(context.getWorld());
     engine.grid().networksTouching(context.getAbsolutePos(PANEL)).stream()
         .findFirst()
-        .ifPresent(network -> engine.reown(network, owner.id()));
+        .ifPresent(network -> engine.reown(network, owner.getUuid()));
     context.waitAndRun(
         ON_AIR_TICKS,
         () -> {
@@ -102,68 +104,65 @@ public class VoiceGameTest implements FabricGameTest {
           context.assertTrue(desk(context).mic().speaker() == null, "a stranger gets no mic");
           act(context, owner, PANEL, DeskAction.TAKE_MIC);
           context.assertTrue(
-              owner.id().equals(desk(context).mic().speaker()), "the owner gets the mic");
-          owner.leave();
-          stranger.leave();
-          context.complete();
+              owner.getUuid().equals(desk(context).mic().speaker()), "the owner gets the mic");
+          TestPlayers.finish(context, owner, stranger);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
   public void aDeskOffTheAirHasNoMic(TestContext context) {
     buildStation(context, 2000);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
           act(context, player, PANEL, DeskAction.TAKE_MIC);
           context.assertTrue(desk(context).mic().speaker() == null, "off air there is no mic");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = VOICE_OFF_BATCH, tickLimit = 80)
   public void theServerSettingTurnsTheMicOff(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS,
         () -> {
           expectStatus(context, PANEL, DeviceStatus.RUNNING);
           act(context, player, PANEL, DeskAction.TAKE_MIC);
           context.assertTrue(desk(context).mic().speaker() == null, "voice must stay off");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)
   public void aFrameThatFailsAnyRuleEarnsNothing(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer speaker = goOnAir(context);
-    ConnectedTestPlayer stranger = playerAt(context, 4);
+    ServerPlayerEntity speaker = goOnAir(context);
+    ServerPlayerEntity stranger = playerAt(context, 4);
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
         () -> {
           expectStatus(context, RADIO, DeviceStatus.RUNNING);
           send(context, speaker, FRAME);
-          context.assertFalse(speaker.hasEarned(LIVE_MIC), "no mic taken, no frame");
+          context.assertFalse(
+              TestAdvancements.hasEarned(speaker, LIVE_MIC), "no mic taken, no frame");
           act(context, speaker, PANEL, DeskAction.TAKE_MIC);
           send(context, stranger, FRAME);
-          context.assertFalse(stranger.hasEarned(LIVE_MIC), "only the speaker is relayed");
+          context.assertFalse(
+              TestAdvancements.hasEarned(stranger, LIVE_MIC), "only the speaker is relayed");
           send(context, speaker, TOO_LONG);
-          context.assertFalse(speaker.hasEarned(LIVE_MIC), "an oversized frame is dropped");
-          speaker.leave();
-          stranger.leave();
-          context.complete();
+          context.assertFalse(
+              TestAdvancements.hasEarned(speaker, LIVE_MIC), "an oversized frame is dropped");
+          TestPlayers.finish(context, speaker, stranger);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)
   public void speakingToAReceivingRadioEarnsLiveMic(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
         () -> {
@@ -173,16 +172,16 @@ public class VoiceGameTest implements FabricGameTest {
               "the Radio must know its station even with no song");
           act(context, player, PANEL, DeskAction.TAKE_MIC);
           send(context, player, FRAME);
-          context.assertTrue(player.hasEarned(LIVE_MIC), "speaking to a Radio earns Live Mic");
-          player.leave();
-          context.complete();
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, LIVE_MIC), "speaking to a Radio earns Live Mic");
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)
   public void aSpeakerFollowsItsRadiosStationAndDial(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
         () -> {
@@ -193,14 +192,13 @@ public class VoiceGameTest implements FabricGameTest {
           context.assertTrue(
               speaker(context).dial() == radio(context).frequency(),
               "the Speaker must follow the dial");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)
   public void nobodyListeningEarnsNothing(TestContext context) {
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     radio(context).set(false, Frequency.DEFAULT, ReceptionMix.MAX_VOLUME);
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
@@ -208,56 +206,51 @@ public class VoiceGameTest implements FabricGameTest {
           expectStatus(context, PANEL, DeviceStatus.RUNNING);
           act(context, player, PANEL, DeskAction.TAKE_MIC);
           send(context, player, FRAME);
-          context.assertFalse(player.hasEarned(LIVE_MIC), "no Radio is receiving");
-          player.leave();
-          context.complete();
+          context.assertFalse(
+              TestAdvancements.hasEarned(player, LIVE_MIC), "no Radio is receiving");
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)
   public void aVoiceGoesOnlyToPlayersInHearing(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer near = goOnAir(context);
-    ConnectedTestPlayer far = playerAt(context, 4);
+    ServerPlayerEntity near = goOnAir(context);
+    ServerPlayerEntity far = playerAt(context, 4);
     BlockPos panel = context.getAbsolutePos(PANEL);
-    far.player().requestTeleport(panel.getX() + 300.0, panel.getY(), panel.getZ());
+    far.requestTeleport(panel.getX() + 300.0, panel.getY(), panel.getZ());
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
         () -> {
           expectStatus(context, SPEAKER, DeviceStatus.RUNNING);
-          var heard = DeskVoice.listeners(context.getWorld(), panel, far.player());
-          context.assertTrue(heard.contains(near.player()), "a player by the Radio hears it");
-          context.assertFalse(heard.contains(far.player()), "a far player is sent nothing");
-          near.leave();
-          far.leave();
-          context.complete();
+          var heard = DeskVoice.listeners(context.getWorld(), panel, far);
+          context.assertTrue(heard.contains(near), "a player by the Radio hears it");
+          context.assertFalse(heard.contains(far), "a far player is sent nothing");
+          TestPlayers.finish(context, near, far);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)
   public void aSpeakerIsNotSentTheirOwnVoice(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer speaker = goOnAir(context);
-    ConnectedTestPlayer listener = playerAt(context, 4);
+    ServerPlayerEntity speaker = goOnAir(context);
+    ServerPlayerEntity listener = playerAt(context, 4);
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
         () -> {
           expectStatus(context, RADIO, DeviceStatus.RUNNING);
           var heard =
-              DeskVoice.listeners(
-                  context.getWorld(), context.getAbsolutePos(PANEL), speaker.player());
-          context.assertFalse(heard.contains(speaker.player()), "the speaker hears no echo");
-          context.assertTrue(heard.contains(listener.player()), "a player beside them still does");
-          speaker.leave();
-          listener.leave();
-          context.complete();
+              DeskVoice.listeners(context.getWorld(), context.getAbsolutePos(PANEL), speaker);
+          context.assertFalse(heard.contains(speaker), "the speaker hears no echo");
+          context.assertTrue(heard.contains(listener), "a player beside them still does");
+          TestPlayers.finish(context, speaker, listener);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)
   public void breakingARadioTakesItOutOfTheAudience(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS + 2L * BEAT,
         () -> {
@@ -269,15 +262,14 @@ public class VoiceGameTest implements FabricGameTest {
           var radio = radio(context);
           context.setBlockState(RADIO, net.minecraft.block.Blocks.AIR);
           context.assertFalse(stations.tunedTo(panel).contains(radio), "a broken Radio must leave");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 120)
   public void goingOffTheAirFreesTheMic(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS,
         () -> {
@@ -285,39 +277,37 @@ public class VoiceGameTest implements FabricGameTest {
           context.assertTrue(desk(context).mic().speaker() != null, "the mic must be taken");
           act(context, player, PANEL, DeskAction.TOGGLE_AIR);
           context.assertTrue(desk(context).mic().speaker() == null, "off air frees the mic");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 120)
   public void movingOutOfReachFreesTheMic(TestContext context) {
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS,
         () -> {
           act(context, player, PANEL, DeskAction.TAKE_MIC);
           BlockPos panel = context.getAbsolutePos(PANEL);
-          player.player().requestTeleport(panel.getX() + 40.0, panel.getY(), panel.getZ());
+          player.requestTeleport(panel.getX() + 40.0, panel.getY(), panel.getZ());
           context.waitAndRun(
               BEAT + 2,
               () -> {
                 context.assertTrue(
                     desk(context).mic().speaker() == null, "out of reach frees the mic");
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 120)
   public void leavingTheGameFreesTheMic(TestContext context) {
-    ConnectedTestPlayer player = goOnAir(context);
+    ServerPlayerEntity player = goOnAir(context);
     context.waitAndRun(
         ON_AIR_TICKS,
         () -> {
           act(context, player, PANEL, DeskAction.TAKE_MIC);
-          player.leave();
+          TestPlayers.leave(player);
           context.waitAndRun(
               BEAT + 2,
               () -> {

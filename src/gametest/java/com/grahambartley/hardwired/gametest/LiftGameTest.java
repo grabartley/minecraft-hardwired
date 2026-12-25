@@ -16,6 +16,9 @@ import com.grahambartley.hardwired.lift.LiftRiders;
 import com.grahambartley.hardwired.lift.LiftShaft;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModEntities;
+import com.grahambartley.shared.gametest.ReceivedPackets;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -59,7 +62,7 @@ public class LiftGameTest implements FabricGameTest {
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aRideEndsStandingInTheCarBehindAnOpenGate(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -87,15 +90,15 @@ public class LiftGameTest implements FabricGameTest {
                   .isEmpty(),
               "an open gate leaves the whole way clear");
           context.assertFalse(isOpen(context, MIDDLE), "passed gate shut");
-          context.assertTrue(rider.hasEarned(GOING_UP), "Going Up earned");
-          finish(context, rider);
+          context.assertTrue(TestAdvancements.hasEarned(rider, GOING_UP), "Going Up earned");
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void theRiderStaysInTheCarWholeRide(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -106,17 +109,16 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           long tick = context.getTick();
           if (tick > START_TICK + 2 && tick < START_TICK + TICKS_FOR_SIX_BLOCKS - 2) {
-            ServerPlayerEntity player = rider.player();
-            player.setSneaking(true);
+            rider.setSneaking(true);
             LiftCarEntity car = car(context);
             context.assertTrue(riding(context, rider), "dropped out at tick " + tick);
-            context.assertFalse(player.isInsideWall(), "in a wall at tick " + tick);
+            context.assertFalse(rider.isInsideWall(), "in a wall at tick " + tick);
             context.assertTrue(
-                Math.abs(player.getY() - (car.getY() + LiftCarEntity.PLATE)) < 0.51,
+                Math.abs(rider.getY() - (car.getY() + LiftCarEntity.PLATE)) < 0.51,
                 "rider is standing on the car");
           }
         });
-    context.runAtTick(START_TICK + SIX_BLOCK_RIDE_TICKS, () -> finish(context, rider));
+    context.runAtTick(START_TICK + SIX_BLOCK_RIDE_TICKS, () -> TestPlayers.finish(context, rider));
   }
 
   @BeforeBatch(batchId = BURN_BATCH)
@@ -140,7 +142,7 @@ public class LiftGameTest implements FabricGameTest {
   @GameTest(templateName = SHAFT, batchId = BURN_BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aCellBurnsOnlyWhileTheLiftMoves(TestContext context) {
     RedstoneCellBlockEntity cell = build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     double[] afterRide = new double[1];
     context.runAtTick(
         START_TICK,
@@ -158,15 +160,15 @@ public class LiftGameTest implements FabricGameTest {
         START_TICK + 2 * SIX_BLOCK_RIDE_TICKS,
         () -> {
           context.assertTrue(afterRide[0] == cell.exactCharge(), "a waiting lift is free");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void callsFromOtherFloorsQueueWhileRiding(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, MIDDLE);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, gate(LOW));
+    ServerPlayerEntity rider = riderFrom(context, MIDDLE);
+    ServerPlayerEntity caller = TestPlayers.join(context, gate(LOW));
     context.runAtTick(
         START_TICK,
         () -> {
@@ -187,15 +189,15 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           context.assertTrue(isOpen(context, LOW), "the queued call is answered");
           context.assertFalse(isOpen(context, HIGH), "the top gate shut behind it");
-          finish(context, rider, caller);
+          TestPlayers.finish(context, rider, caller);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void twoRidersBothArriveSafely(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer first = riderFrom(context, LOW);
-    ConnectedTestPlayer second = riderFrom(context, LOW);
+    ServerPlayerEntity first = riderFrom(context, LOW);
+    ServerPlayerEntity second = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -212,16 +214,16 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           expectInCar(context, first, MIDDLE, "first");
           expectInCar(context, second, MIDDLE, "second");
-          context.assertTrue(first.hasEarned(GOING_UP), "first earned it");
-          context.assertTrue(second.hasEarned(GOING_UP), "second earned it");
-          finish(context, first, second);
+          context.assertTrue(TestAdvancements.hasEarned(first, GOING_UP), "first earned it");
+          context.assertTrue(TestAdvancements.hasEarned(second, GOING_UP), "second earned it");
+          TestPlayers.finish(context, first, second);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void runningDryStopsThenLowersToTheFloorBelow(TestContext context) {
     RedstoneCellBlockEntity cell = build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -248,8 +250,9 @@ public class LiftGameTest implements FabricGameTest {
           expectInCar(context, rider, MIDDLE, "rider");
           context.assertTrue(isOpen(context, MIDDLE), "gate opened at the floor below");
           context.assertEquals(0, cell.charge(), "lowering is free");
-          context.assertFalse(rider.hasEarned(GOING_UP), "a failed ride earns nothing");
-          finish(context, rider);
+          context.assertFalse(
+              TestAdvancements.hasEarned(rider, GOING_UP), "a failed ride earns nothing");
+          TestPlayers.finish(context, rider);
         });
   }
 
@@ -288,7 +291,7 @@ public class LiftGameTest implements FabricGameTest {
 
   private static void expectDryGeneratorStopsTheRide(
       TestContext context, FuelledSourceBlockEntity generator, long[] dataTick) {
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     double[] lowest = {generator.exactCharge()};
     double[] previous = {generator.exactCharge()};
     double[] burnStep = {0};
@@ -343,8 +346,9 @@ public class LiftGameTest implements FabricGameTest {
               stopReason[0] == DeviceStatus.OUT_OF_FUEL, "stopped because " + stopReason[0]);
           context.assertFalse(generator.isRunning(), "the dry generator stopped");
           context.assertTrue(
-              rider.actionBarKeys().contains(DeviceStatus.OUT_OF_FUEL.translationKey()),
-              "the rider is told why: " + rider.actionBarKeys());
+              ReceivedPackets.actionBarKeys(rider)
+                  .contains(DeviceStatus.OUT_OF_FUEL.translationKey()),
+              "the rider is told why: " + ReceivedPackets.actionBarKeys(rider));
         });
     context.runAtTick(
         DRY_RIDE_TICK + DRY_LANDED_TICKS,
@@ -360,15 +364,16 @@ public class LiftGameTest implements FabricGameTest {
           context.assertTrue(
               lowest[0] >= -burnStep[0],
               "charge never runs a burn step below zero: " + lowest[0] + " vs " + burnStep[0]);
-          context.assertFalse(rider.hasEarned(GOING_UP), "a failed ride earns nothing");
-          finish(context, rider);
+          context.assertFalse(
+              TestAdvancements.hasEarned(rider, GOING_UP), "a failed ride earns nothing");
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void chargingAgainAnswersTheNextCall(TestContext context) {
     RedstoneCellBlockEntity cell = build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -381,28 +386,24 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           expectInCar(context, rider, MIDDLE, "rider");
           cell.setCharge(FULL_CHARGE);
-          rider
-              .player()
-              .requestTeleport(
-                  context.getAbsolute(net.minecraft.util.math.Vec3d.ofBottomCenter(inCar(MIDDLE)))
-                      .x,
-                  rider.player().getY(),
-                  context.getAbsolute(net.minecraft.util.math.Vec3d.ofBottomCenter(inCar(MIDDLE)))
-                      .z);
+          rider.requestTeleport(
+              context.getAbsolute(net.minecraft.util.math.Vec3d.ofBottomCenter(inCar(MIDDLE))).x,
+              rider.getY(),
+              context.getAbsolute(net.minecraft.util.math.Vec3d.ofBottomCenter(inCar(MIDDLE))).z);
         });
     context.runAtTick(START_TICK + 164, () -> choose(context, rider, MIDDLE, HIGH));
     context.runAtTick(
         START_TICK + 164 + SIX_BLOCK_RIDE_TICKS,
         () -> {
           expectInCar(context, rider, HIGH, "rider");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void withNoFloorBelowRidersGetSlowFalling(TestContext context) {
     RedstoneCellBlockEntity cell = build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, MIDDLE);
+    ServerPlayerEntity rider = riderFrom(context, MIDDLE);
     context.runAtTick(START_TICK + 20, () -> cell.setCharge(0));
     context.runAtTick(
         START_TICK,
@@ -422,18 +423,18 @@ public class LiftGameTest implements FabricGameTest {
         START_TICK + 80,
         () -> {
           context.assertFalse(riding(context, rider), "rider let down");
-          context.expectEntityHasEffect(rider.player(), StatusEffects.SLOW_FALLING, 0);
+          context.expectEntityHasEffect(rider, StatusEffects.SLOW_FALLING, 0);
           context.assertTrue(
-              rider.player().getBlockX() == context.getAbsolutePos(HEAD).getX(),
+              rider.getBlockX() == context.getAbsolutePos(HEAD).getX(),
               "the rider falls in the shaft and is not moved to a gate");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aBlockInTheShaftSendsTheCarBackToTheLastSafeFloor(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -446,14 +447,14 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           expectInCar(context, rider, MIDDLE, "rider");
           context.assertTrue(isOpen(context, MIDDLE), "safe floor open");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aBlockedShaftRefusesTheRideBeforeItStarts(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -468,14 +469,14 @@ public class LiftGameTest implements FabricGameTest {
           context.assertTrue(isOpen(context, LOW), "gate stays open");
           ElectronicBlockEntity gate = context.getBlockEntity(gate(LOW));
           context.assertTrue(gate.status() == DeviceStatus.SHAFT_BLOCKED, "says why");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void breakingTheLiftMidRideLeavesRidersSafeAndDropsOneItem(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -489,7 +490,7 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           context.assertFalse(riding(context, rider), "rider off the car");
           context.assertTrue(shaft(context).car().isEmpty(), "car removed");
-          BlockPos spot = rider.player().getBlockPos();
+          BlockPos spot = rider.getBlockPos();
           context.assertTrue(
               spot.equals(context.getAbsolutePos(gate(MIDDLE))), "at the nearest gate: " + spot);
           context.assertFalse(isOpen(context, MIDDLE), "no car, no open gate");
@@ -502,14 +503,14 @@ public class LiftGameTest implements FabricGameTest {
                   .mapToInt(item -> item.getStack().getCount())
                   .sum();
           context.assertEquals(dropped, 1, "Lift items dropped");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aRiderWhoLeavesIsPlacedSafelyAndTheCarCarriesOn(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer leaver = ConnectedTestPlayer.joinAt(context, inCar(LOW));
+    ServerPlayerEntity leaver = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -519,25 +520,24 @@ public class LiftGameTest implements FabricGameTest {
     context.runAtTick(
         START_TICK + 34,
         () -> {
-          ServerPlayerEntity player = leaver.player();
-          leaver.leave();
+          TestPlayers.leave(leaver);
           context.assertTrue(
-              player.getBlockPos().equals(context.getAbsolutePos(gate(MIDDLE))),
-              "saved at the nearest gate: " + player.getBlockPos());
+              leaver.getBlockPos().equals(context.getAbsolutePos(gate(MIDDLE))),
+              "saved at the nearest gate: " + leaver.getBlockPos());
           context.assertTrue(shaft(context).car().isPresent(), "the car survives its rider");
         });
     context.runAtTick(
         START_TICK + SIX_BLOCK_RIDE_TICKS,
         () -> {
           context.assertTrue(isOpen(context, HIGH), "the car finished its trip");
-          finish(context);
+          context.complete();
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aSavedCarResumesItsTripAfterAChunkReload(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -564,21 +564,21 @@ public class LiftGameTest implements FabricGameTest {
           context.assertTrue(
               car.run().restingAt(context.getAbsolutePos(gate(HIGH)).getY()), "resumed to the top");
           context.assertTrue(isOpen(context, HIGH), "gate opened on arrival");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aChoiceFromOutOfReachOrASpectatorIsIgnored(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
-    ConnectedTestPlayer far = ConnectedTestPlayer.joinAt(context, new BlockPos(5, HIGH + 4, 5));
-    ConnectedTestPlayer watcher = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
+    ServerPlayerEntity far = TestPlayers.join(context, new BlockPos(5, HIGH + 4, 5));
+    ServerPlayerEntity watcher = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
           openAt(context, rider, LOW);
-          watcher.player().changeGameMode(GameMode.SPECTATOR);
+          watcher.changeGameMode(GameMode.SPECTATOR);
           choose(context, far, LOW, HIGH);
           choose(context, watcher, LOW, HIGH);
         });
@@ -587,7 +587,7 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           context.assertTrue(car(context).run().phase() == LiftPhase.RESTING, "no one rode");
           context.assertFalse(riding(context, rider), "no one mounted");
-          finish(context, rider, far, watcher);
+          TestPlayers.finish(context, rider, far, watcher);
         });
   }
 
@@ -605,20 +605,20 @@ public class LiftGameTest implements FabricGameTest {
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aCarIsGroundForAPlayerStandingOnIt(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, MIDDLE);
+    ServerPlayerEntity rider = riderFrom(context, MIDDLE);
     context.runAtTick(START_TICK, () -> openAt(context, rider, MIDDLE));
     context.runAtTick(
         START_TICK + 2,
         () -> {
-          context.assertTrue(LiftCarEntity.holdsUp(rider.player()), "stands on the plate");
-          finish(context, rider);
+          context.assertTrue(LiftCarEntity.holdsUp(rider), "stands on the plate");
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void withNoGatesLeftTheCarGoesAndRidersLand(TestContext context) {
     RedstoneCellBlockEntity cell = build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -639,7 +639,7 @@ public class LiftGameTest implements FabricGameTest {
         () -> {
           context.assertFalse(riding(context, rider), "rider let down");
           context.assertTrue(shaft(context).car().isEmpty(), "the car is gone");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 }

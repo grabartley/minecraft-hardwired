@@ -19,9 +19,12 @@ import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.Signal;
 import com.grahambartley.hardwired.radio.SongClock;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.AfterBatch;
 import net.minecraft.test.BeforeBatch;
@@ -86,7 +89,7 @@ public class RadioGameTest implements FabricGameTest {
   public void aSongOnTheAirReachesARadioAndItsSpeaker(TestContext context) {
     TestPower.keepFed(context);
     RedstoneCellBlockEntity cell = buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
@@ -107,8 +110,7 @@ public class RadioGameTest implements FabricGameTest {
           long start = desk(context).songStart();
           context.assertTrue(radio(context).songStart() == start, "the Radio shares the moment");
           context.assertTrue(speaker(context).songStart() == start, "the Speaker shares it too");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -116,7 +118,7 @@ public class RadioGameTest implements FabricGameTest {
   public void stoppingAndGoingOffTheAirSilencesEverything(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(SETTLE, () -> goOnAirWithSong(context, player));
     context.waitAndRun(
         SETTLE + 2L * BEAT,
@@ -138,8 +140,7 @@ public class RadioGameTest implements FabricGameTest {
         () -> {
           expectStatus(context, RADIO, DeviceStatus.NO_STATION);
           expectStatus(context, SPEAKER, DeviceStatus.NO_RADIO);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -147,7 +148,7 @@ public class RadioGameTest implements FabricGameTest {
   public void stopPausesPlayResumesAndRestartGoesToTheTop(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     long[] place = new long[1];
     context.waitAndRun(SETTLE, () -> goOnAirWithSong(context, player));
     context.waitAndRun(
@@ -174,8 +175,7 @@ public class RadioGameTest implements FabricGameTest {
           act(context, player, PANEL, DeskAction.RESTART);
           context.assertTrue(
               desk(context).songStart() == context.getWorld().getTime(), "Restart goes to the top");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -183,7 +183,7 @@ public class RadioGameTest implements FabricGameTest {
   public void toughBlocksCutASignalMoreThanSoftOnes(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     BlockPos underStone = at(2, 6);
     BlockPos underObsidian = at(4, 6);
     for (int y = 2; y <= 4; y++) {
@@ -199,8 +199,7 @@ public class RadioGameTest implements FabricGameTest {
           double obsidian = strengthAt(context, underObsidian, frequency);
           context.assertTrue(stone > obsidian, "stone " + stone + ", obsidian " + obsidian);
           context.assertTrue(obsidian > 0, "three layers still leave a fuzzy station");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -213,7 +212,7 @@ public class RadioGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
   public void theLastOfABurstOfRadioSetsIsTheOneThatHolds(TestContext context) {
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
@@ -231,8 +230,7 @@ public class RadioGameTest implements FabricGameTest {
           expectStatus(context, RADIO, DeviceStatus.NO_STATION);
           context.assertTrue(radio(context).frequency() == Frequency.MAX, "the dial must land");
           context.assertTrue(radio(context).volume() == 40, "the volume must land");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -240,7 +238,7 @@ public class RadioGameTest implements FabricGameTest {
   public void aRadioWithNoChargeIsNotToldWhatItCouldHear(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     BlockPos unwired = at(6, 3);
     context.setBlockState(unwired, ModBlocks.RADIO);
     RadioBlockEntity silent = context.getBlockEntity(unwired);
@@ -255,8 +253,7 @@ public class RadioGameTest implements FabricGameTest {
                   .demand(context.getWorld(), silent.getPos(), context.getBlockState(unwired));
           context.assertTrue(demand == DeviceStatus.RUNNING, "the station must be in reach");
           context.assertTrue(silent.station() == null, "working out demand must not tune it");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -284,15 +281,14 @@ public class RadioGameTest implements FabricGameTest {
   }
 
   private static void expectAirRefused(TestContext context, DeviceStatus reason) {
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
           act(context, player, PANEL, DeskAction.TOGGLE_AIR);
           expectStatus(context, PANEL, reason);
           context.expectBlockProperty(PANEL, BroadcastDeskBlock.ON_AIR, false);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -303,8 +299,8 @@ public class RadioGameTest implements FabricGameTest {
     placeDesk(context, PANEL);
     placeDesk(context, SECOND_PANEL);
     raiseTower(context, MASTS, true);
-    ConnectedTestPlayer first = playerAt(context, 5);
-    ConnectedTestPlayer second = playerAt(context, 6);
+    ServerPlayerEntity first = playerAt(context, 5);
+    ServerPlayerEntity second = playerAt(context, 6);
     context.waitAndRun(
         SETTLE,
         () -> {
@@ -320,16 +316,14 @@ public class RadioGameTest implements FabricGameTest {
         SETTLE + BEAT,
         () -> {
           expectStatus(context, SECOND_PANEL, DeviceStatus.RUNNING);
-          first.leave();
-          second.leave();
-          context.complete();
+          TestPlayers.finish(context, first, second);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 200)
   public void aStationOutOfChargeComesBackWithTheSongFromTheTop(TestContext context) {
     RedstoneCellBlockEntity cell = buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     long[] firstStart = new long[1];
     context.waitAndRun(
         SETTLE,
@@ -353,8 +347,7 @@ public class RadioGameTest implements FabricGameTest {
           context.assertTrue(desk(context).songPlaying(), "the song must come back");
           context.assertTrue(
               desk(context).songStart() > firstStart[0], "the song must start from the top");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -362,7 +355,7 @@ public class RadioGameTest implements FabricGameTest {
   public void aSongEndingLeavesTheStationOnTheAirInSilence(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
@@ -380,8 +373,7 @@ public class RadioGameTest implements FabricGameTest {
           context.assertTrue(
               desk(context).songStart() == SongClock.STOPPED, "nothing is left playing");
           context.assertTrue(desk(context).hasDisc(), "the disc stays on the turntable");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -389,7 +381,7 @@ public class RadioGameTest implements FabricGameTest {
   public void oneStepOffHalvesTheSignalAndTwoStepsLoseIt(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     double[] tuned = new double[1];
     context.waitAndRun(SETTLE, () -> goOnAirWithSong(context, player));
     context.waitAndRun(
@@ -408,8 +400,7 @@ public class RadioGameTest implements FabricGameTest {
               BEAT,
               () -> {
                 expectStatus(context, RADIO, DeviceStatus.NO_STATION);
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -423,7 +414,7 @@ public class RadioGameTest implements FabricGameTest {
         SETTLE + 2L * BEAT,
         () -> {
           expectStatus(context, RADIO, DeviceStatus.NO_STATION);
-          ConnectedTestPlayer player = playerAt(context, 3);
+          ServerPlayerEntity player = playerAt(context, 3);
           setRadio(context, player, false, Frequency.DEFAULT, 100);
           expectStatus(context, RADIO, DeviceStatus.RADIO_OFF);
           int charge = cell.charge();
@@ -431,8 +422,7 @@ public class RadioGameTest implements FabricGameTest {
               2L * BEAT,
               () -> {
                 context.assertTrue(cell.charge() == charge, "off must cost nothing");
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -447,7 +437,7 @@ public class RadioGameTest implements FabricGameTest {
     BlockPos far = at(2, 1);
     context.setBlockState(near, ModBlocks.RADIO);
     context.setBlockState(far, ModBlocks.RADIO);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(SETTLE, () -> act(context, player, PANEL, DeskAction.TOGGLE_AIR));
     context.waitAndRun(
         SETTLE + BEAT,
@@ -458,25 +448,25 @@ public class RadioGameTest implements FabricGameTest {
           context.assertTrue(
               Math.abs(heard.strength() - Signal.byDistance(1, MASTS)) < 1e-3,
               "strength must fall with distance");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)
   public void tuningInAndBroadcastingEarnTheirAdvancements(TestContext context) {
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
-          context.assertFalse(player.hasEarned(ON_THE_AIR), "nothing earned yet");
+          context.assertFalse(TestAdvancements.hasEarned(player, ON_THE_AIR), "nothing earned yet");
           goOnAirWithSong(context, player);
-          context.assertTrue(player.hasEarned(ON_THE_AIR), "playing a disc earns On The Air");
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, ON_THE_AIR), "playing a disc earns On The Air");
           setRadio(context, player, true, radio(context).frequency(), 100);
-          context.assertTrue(player.hasEarned(TUNED_IN), "tuning to a station earns Tuned In");
-          player.leave();
-          context.complete();
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, TUNED_IN), "tuning to a station earns Tuned In");
+          TestPlayers.finish(context, player);
         });
   }
 }
