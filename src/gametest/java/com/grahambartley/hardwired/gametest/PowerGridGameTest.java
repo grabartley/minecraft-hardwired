@@ -23,6 +23,10 @@ import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireNetwork;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.ReceivedPackets;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -35,6 +39,7 @@ import net.minecraft.block.enums.BlockFace;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
 import net.minecraft.test.AfterBatch;
@@ -336,13 +341,13 @@ public class PowerGridGameTest implements FabricGameTest {
     masterAt(context, master, false);
     WireEngine engine = WireEngine.of(context.getWorld());
     engine.lay(new WireCell(floor(context, 4, 2), Hue.PLAIN));
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, at(4, 4));
+    ServerPlayerEntity player = TestPlayers.join(context, at(4, 4));
     context.waitAndRun(
         SETTLE,
         () -> {
           context.expectBlockProperty(LAMP, AbstractLampBlock.LEVEL, 0);
-          player.hold(ItemStack.EMPTY, ItemStack.EMPTY);
-          player.useOn(new WireFace(context.getAbsolutePos(master), Direction.SOUTH));
+          TestPlayerItems.hold(player, ItemStack.EMPTY, ItemStack.EMPTY);
+          ClientActions.useOn(context, player, master, Direction.SOUTH);
           context.expectBlockProperty(master, MasterSwitchBlock.CLOSED, true);
         });
     context.waitAndRun(
@@ -352,8 +357,7 @@ public class PowerGridGameTest implements FabricGameTest {
         SETTLE + StartOrder.START_TICKS / 2L + StartOrder.START_TICKS + SETTLE,
         () -> {
           context.expectBlockProperty(LAMP, AbstractLampBlock.LEVEL, FULL);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -517,39 +521,37 @@ public class PowerGridGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void onlyAnEmptyHandWorksASourceSwitch(TestContext context) {
     SourceBlockEntity source = cell(context, CELL, 100);
-    WireFace top = new WireFace(context.getAbsolutePos(CELL), Direction.UP);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, at(1, 3));
-    player.hold(new ItemStack(Items.STICK), ItemStack.EMPTY);
-    player.useOn(top);
+    ServerPlayerEntity player = TestPlayers.join(context, at(1, 3));
+    TestPlayerItems.hold(player, new ItemStack(Items.STICK), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertTrue(source.isClosed(), "a held item must not work the switch");
-    player.hold(ItemStack.EMPTY, ItemStack.EMPTY);
-    player.useOn(top);
+    TestPlayerItems.hold(player, ItemStack.EMPTY, ItemStack.EMPTY);
+    ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertFalse(source.isClosed(), "an empty hand must work the switch");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
   public void sealedTotalsReachOnlyItsOwner(TestContext context) {
     WireEngine engine = WireEngine.of(context.getWorld());
-    ConnectedTestPlayer owner = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer stranger = ConnectedTestPlayer.joinAt(context, at(3, 3));
+    ServerPlayerEntity owner = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity stranger = TestPlayers.join(context, at(3, 3));
     context.setBlockState(CELL, ModBlocks.LODESTONE_DYNAMO);
-    engine.lay(new WireCell(floor(context, 1, 1), Hue.PLAIN, owner.id()));
+    engine.lay(new WireCell(floor(context, 1, 1), Hue.PLAIN, owner.getUuid()));
     DeviceInspectPayload request = new DeviceInspectPayload(context.getAbsolutePos(CELL));
     context.waitAndRun(
         SETTLE,
         () -> {
-          DeviceInspector.inspect(owner.player(), request);
-          DeviceInspector.inspect(stranger.player(), request);
-          List<DeviceInspectResultPayload> seen = owner.deviceResults();
+          DeviceInspector.inspect(owner, request);
+          DeviceInspector.inspect(stranger, request);
+          List<DeviceInspectResultPayload> seen =
+              ReceivedPackets.payloads(owner, DeviceInspectResultPayload.class);
           context.assertTrue(
               seen.size() == 1 && seen.getFirst().supply() == 24, "the owner must get the totals");
           context.assertTrue(
-              stranger.deviceResults().isEmpty(), "a stranger must never get sealed totals");
-          owner.leave();
-          stranger.leave();
-          context.complete();
+              ReceivedPackets.payloads(stranger, DeviceInspectResultPayload.class).isEmpty(),
+              "a stranger must never get sealed totals");
+          TestPlayers.finish(context, owner, stranger);
         });
   }
 

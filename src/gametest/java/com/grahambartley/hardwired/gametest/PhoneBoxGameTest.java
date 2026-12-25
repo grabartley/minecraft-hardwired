@@ -7,7 +7,6 @@ import static com.grahambartley.hardwired.gametest.PhoneStage.at;
 import static com.grahambartley.hardwired.gametest.PhoneStage.buildNetwork;
 import static com.grahambartley.hardwired.gametest.PhoneStage.dial;
 import static com.grahambartley.hardwired.gametest.PhoneStage.expectStatus;
-import static com.grahambartley.hardwired.gametest.PhoneStage.leaveAll;
 import static com.grahambartley.hardwired.gametest.PhoneStage.numberOf;
 import static com.grahambartley.hardwired.gametest.PhoneStage.pickUp;
 
@@ -15,8 +14,12 @@ import com.grahambartley.hardwired.block.PhoneBoxBlock;
 import com.grahambartley.hardwired.block.PhoneBoxPaint;
 import com.grahambartley.hardwired.block.PhoneBoxPart;
 import com.grahambartley.hardwired.device.PhoneDevice;
+import com.grahambartley.hardwired.network.PhoneViewPayload;
 import com.grahambartley.hardwired.phone.LineStatus;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import com.grahambartley.shared.gametest.ReceivedPackets;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -27,6 +30,7 @@ import net.minecraft.component.type.BlockStateComponent;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
@@ -62,19 +66,20 @@ public class PhoneBoxGameTest implements FabricGameTest {
   public void onlyAPlayerInsideTheBoxCanLiftItsPhone(TestContext context) {
     buildNetwork(context);
     placeBox(context, PhoneBoxPaint.OAK);
-    ConnectedTestPlayer outsider = ConnectedTestPlayer.joinAt(context, OUTSIDE);
-    ConnectedTestPlayer insider = ConnectedTestPlayer.joinAt(context, BOX);
+    ServerPlayerEntity outsider = TestPlayers.join(context, OUTSIDE);
+    ServerPlayerEntity insider = TestPlayers.join(context, BOX);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           pickUp(context, outsider, BOX);
           context.expectBlockProperty(BOX, PhoneDevice.LIFTED, false);
-          context.assertTrue(outsider.phoneViews().isEmpty(), "an outsider must get no dial");
+          context.assertTrue(
+              ReceivedPackets.payloads(outsider, PhoneViewPayload.class).isEmpty(),
+              "an outsider must get no dial");
           pickUp(context, insider, BOX);
           context.expectBlockProperty(BOX, PhoneDevice.LIFTED, true);
           expectStatus(context, insider, LineStatus.DIAL_TONE);
-          leaveAll(outsider, insider);
-          context.complete();
+          TestPlayers.finish(context, outsider, insider);
         });
   }
 
@@ -82,21 +87,20 @@ public class PhoneBoxGameTest implements FabricGameTest {
   public void steppingOutOfTheBoxHangsUp(TestContext context) {
     buildNetwork(context);
     placeBox(context, PhoneBoxPaint.OAK);
-    ConnectedTestPlayer insider = ConnectedTestPlayer.joinAt(context, BOX);
+    ServerPlayerEntity insider = TestPlayers.join(context, BOX);
     context.waitAndRun(SETTLE_TICKS, () -> pickUp(context, insider, BOX));
     context.waitAndRun(
         SETTLE_TICKS + 2L,
         () -> {
           context.expectBlockProperty(BOX, PhoneDevice.LIFTED, true);
           Vec3d out = Vec3d.ofBottomCenter(context.getAbsolutePos(OUTSIDE));
-          insider.player().teleport(context.getWorld(), out.x, out.y, out.z, 0F, 0F);
+          insider.teleport(context.getWorld(), out.x, out.y, out.z, 0F, 0F);
         });
     context.waitAndRun(
         SETTLE_TICKS + 5L,
         () -> {
           context.expectBlockProperty(BOX, PhoneDevice.LIFTED, false);
-          leaveAll(insider);
-          context.complete();
+          TestPlayers.finish(context, insider);
         });
   }
 
@@ -104,7 +108,7 @@ public class PhoneBoxGameTest implements FabricGameTest {
   public void theBoxRingsLikeAnyPhone(TestContext context) {
     buildNetwork(context);
     placeBox(context, PhoneBoxPaint.OAK);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -116,8 +120,7 @@ public class PhoneBoxGameTest implements FabricGameTest {
         SETTLE_TICKS + 2L,
         () -> {
           context.expectBlockProperty(BOX, PhoneDevice.RINGING, true);
-          leaveAll(caller);
-          context.complete();
+          TestPlayers.finish(context, caller);
         });
   }
 
@@ -125,19 +128,18 @@ public class PhoneBoxGameTest implements FabricGameTest {
   public void theDoorTurnsFromOutsideAndOnlyAClosedDoorLightsTheLamp(TestContext context) {
     buildNetwork(context);
     placeBox(context, PhoneBoxPaint.OAK);
-    ConnectedTestPlayer outsider = ConnectedTestPlayer.joinAt(context, OUTSIDE);
+    ServerPlayerEntity outsider = TestPlayers.join(context, OUTSIDE);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           expectEveryCell(context, state -> state.get(PhoneBoxBlock.LIT), "a shut box lights");
-          context.useBlock(BOX.up(), outsider.player());
+          context.useBlock(BOX.up(), outsider);
           expectEveryCell(context, state -> state.get(PhoneBoxBlock.OPEN), "the door opens");
           expectEveryCell(context, state -> !state.get(PhoneBoxBlock.LIT), "an open box is dark");
-          context.useBlock(BOX.up(), outsider.player());
+          context.useBlock(BOX.up(), outsider);
           expectEveryCell(context, state -> !state.get(PhoneBoxBlock.OPEN), "the door shuts");
           expectEveryCell(context, state -> state.get(PhoneBoxBlock.LIT), "the lamp comes back");
-          leaveAll(outsider);
-          context.complete();
+          TestPlayers.finish(context, outsider);
         });
   }
 
@@ -155,20 +157,18 @@ public class PhoneBoxGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 40)
   public void dyeingTheBoxPaintsEveryCell(TestContext context) {
     placeBox(context, PhoneBoxPaint.OAK);
-    ConnectedTestPlayer outsider = ConnectedTestPlayer.joinAt(context, OUTSIDE);
-    outsider.hold(new ItemStack(Items.RED_DYE, 2), ItemStack.EMPTY);
+    ServerPlayerEntity outsider = TestPlayers.join(context, OUTSIDE);
+    TestPlayerItems.hold(outsider, new ItemStack(Items.RED_DYE, 2), ItemStack.EMPTY);
     context.waitAndRun(
         2L,
         () -> {
-          context.useBlock(BOX.up(2), outsider.player());
+          context.useBlock(BOX.up(2), outsider);
           expectEveryCell(
               context,
               state -> state.get(PhoneBoxBlock.PAINT) == PhoneBoxPaint.RED,
               "every cell takes the paint");
-          context.assertTrue(
-              outsider.player().getMainHandStack().getCount() == 1, "painting uses one dye");
-          leaveAll(outsider);
-          context.complete();
+          context.assertTrue(outsider.getMainHandStack().getCount() == 1, "painting uses one dye");
+          TestPlayers.finish(context, outsider);
         });
   }
 

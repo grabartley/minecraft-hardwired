@@ -13,6 +13,8 @@ import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireSpan;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
@@ -23,6 +25,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.ActionResult;
@@ -75,37 +78,34 @@ public final class PoleGameTest implements FabricGameTest {
         .with(MountedDeviceBlock.POWERED, on);
   }
 
-  private static ConnectedTestPlayer lineman(TestContext context, Hue hue, int wire) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, standing(MIDDLE_X, 2));
-    player.hold(new ItemStack(ModItems.wire(hue), wire), ItemStack.EMPTY);
+  private static ServerPlayerEntity lineman(TestContext context, Hue hue, int wire) {
+    ServerPlayerEntity player = TestPlayers.join(context, standing(MIDDLE_X, 2));
+    TestPlayerItems.hold(player, new ItemStack(ModItems.wire(hue), wire), ItemStack.EMPTY);
     return player;
   }
 
-  private static void string(TestContext context, ConnectedTestPlayer player, int fromX, int toX) {
+  private static void string(TestContext context, ServerPlayerEntity player, int fromX, int toX) {
     use(context, player, top(fromX));
     use(context, player, top(toX));
   }
 
   private static ActionResult use(
-      TestContext context, ConnectedTestPlayer player, BlockPos relative) {
+      TestContext context, ServerPlayerEntity player, BlockPos relative) {
     BlockPos target = context.getAbsolutePos(relative);
-    return player
-        .player()
-        .interactionManager
-        .interactBlock(
-            player.player(),
-            context.getWorld(),
-            player.player().getMainHandStack(),
-            Hand.MAIN_HAND,
-            new BlockHitResult(Vec3d.ofCenter(target), Direction.UP, target, false));
+    return player.interactionManager.interactBlock(
+        player,
+        context.getWorld(),
+        player.getMainHandStack(),
+        Hand.MAIN_HAND,
+        new BlockHitResult(Vec3d.ofCenter(target), Direction.UP, target, false));
   }
 
   private static List<WireSpan> spansAt(TestContext context, BlockPos relative) {
     return WireEngine.of(context.getWorld()).spansAt(context.getAbsolutePos(relative));
   }
 
-  private static int wireHeld(ConnectedTestPlayer player, Hue hue) {
-    return player.player().getInventory().count(ModItems.wire(hue));
+  private static int wireHeld(ServerPlayerEntity player, Hue hue) {
+    return player.getInventory().count(ModItems.wire(hue));
   }
 
   private static int droppedWire(TestContext context, BlockPos near, Hue hue) {
@@ -143,7 +143,7 @@ public final class PoleGameTest implements FabricGameTest {
     context.setBlockState(standing(EAST_X, 1), ModBlocks.LIGHT_STRIP);
     layRun(context, WEST_X, 1, POLE_Z, Hue.PLAIN);
     layRun(context, EAST_X, 1, POLE_Z, Hue.PLAIN);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 16);
     string(context, player, WEST_X, MIDDLE_X);
     string(context, player, MIDDLE_X, EAST_X);
     context.waitAndRun(
@@ -155,8 +155,7 @@ public final class PoleGameTest implements FabricGameTest {
               SETTLE_TICKS,
               () -> {
                 context.expectBlockProperty(standing(EAST_X, 1), AbstractLampBlock.LEVEL, 15);
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -173,8 +172,8 @@ public final class PoleGameTest implements FabricGameTest {
     context.setBlockState(standing(EAST_X, 1), ModBlocks.LIGHT_STRIP);
     layRun(context, WEST_X, 1, POLE_Z, Hue.RED);
     layRun(context, EAST_X, 1, POLE_Z, Hue.BLUE);
-    ConnectedTestPlayer red = lineman(context, Hue.RED, 16);
-    ConnectedTestPlayer blue = lineman(context, Hue.BLUE, 16);
+    ServerPlayerEntity red = lineman(context, Hue.RED, 16);
+    ServerPlayerEntity blue = lineman(context, Hue.BLUE, 16);
     string(context, red, WEST_X, EAST_X);
     string(context, blue, WEST_X, EAST_X);
     context.waitAndRun(
@@ -188,9 +187,7 @@ public final class PoleGameTest implements FabricGameTest {
                   .power()
                   .hasPower(context.getAbsolutePos(standing(EAST_X, 1))),
               "the blue lamp must not share the red line's power");
-          red.leave();
-          blue.leave();
-          context.complete();
+          TestPlayers.finish(context, red, blue);
         });
   }
 
@@ -198,8 +195,8 @@ public final class PoleGameTest implements FabricGameTest {
   public void twoPlayersFinishingOneSpanTogetherPayOnce(TestContext context) {
     raisePole(context, WEST_X, 2);
     raisePole(context, EAST_X, 2);
-    ConnectedTestPlayer first = lineman(context, Hue.PLAIN, 16);
-    ConnectedTestPlayer second = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity first = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity second = lineman(context, Hue.PLAIN, 16);
     use(context, first, top(WEST_X));
     use(context, second, top(WEST_X));
     use(context, first, top(EAST_X));
@@ -209,31 +206,28 @@ public final class PoleGameTest implements FabricGameTest {
     context.assertTrue(spans.size() == 1, "one span, not " + spans.size());
     context.assertTrue(
         paid == spans.getFirst().wire() && paid == 2, "one payment of 2 wire, not " + paid);
-    first.leave();
-    second.leave();
-    context.complete();
+    TestPlayers.finish(context, first, second);
   }
 
   @GameTest(templateName = BENCH)
   public void removingASpanGivesItsWireBack(TestContext context) {
     raisePole(context, WEST_X, 2);
     raisePole(context, EAST_X, 2);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 16);
     string(context, player, WEST_X, EAST_X);
     context.assertTrue(wireHeld(player, Hue.PLAIN) == 14, "stringing must cost 2 wire");
-    player.player().setSneaking(true);
+    player.setSneaking(true);
     use(context, player, top(EAST_X));
     context.assertTrue(spansAt(context, top(WEST_X)).isEmpty(), "the span must be gone");
     context.assertTrue(wireHeld(player, Hue.PLAIN) == 16, "all wire must come back");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, tickLimit = 40)
   public void breakingAPoleDropsItsSpansWire(TestContext context) {
     raisePole(context, WEST_X, 2);
     raisePole(context, EAST_X, 2);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 16);
     string(context, player, WEST_X, EAST_X);
     context.setBlockState(standing(WEST_X, POLE_Z), Blocks.AIR);
     context.waitAndRun(
@@ -242,8 +236,7 @@ public final class PoleGameTest implements FabricGameTest {
           context.assertTrue(spansAt(context, top(EAST_X)).isEmpty(), "the span must be gone");
           int dropped = droppedWire(context, standing(WEST_X, POLE_Z), Hue.PLAIN);
           context.assertTrue(dropped == 2, "the span's 2 wire must drop, not " + dropped);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -251,14 +244,13 @@ public final class PoleGameTest implements FabricGameTest {
   public void buildingAPoleTallerMovesItsSpansUp(TestContext context) {
     raisePole(context, WEST_X, 2);
     raisePole(context, EAST_X, 2);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 16);
     string(context, player, WEST_X, EAST_X);
     context.setBlockState(top(WEST_X).up(), ModBlocks.OAK_TELEPHONE_POLE);
     context.assertTrue(spansAt(context, top(WEST_X)).isEmpty(), "the old top holds no span");
     context.assertTrue(
         spansAt(context, top(WEST_X).up()).size() == 1, "the span must move to the new top");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
@@ -266,7 +258,7 @@ public final class PoleGameTest implements FabricGameTest {
     raisePole(context, WEST_X, 1);
     context.setBlockState(standing(WEST_X, POLE_Z).up(2), ModBlocks.OAK_TELEPHONE_POLE);
     raisePole(context, EAST_X, 3);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 32);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 32);
     use(context, player, standing(WEST_X, POLE_Z));
     use(context, player, top(EAST_X).up());
     use(context, player, standing(WEST_X, POLE_Z).up(2));
@@ -284,8 +276,7 @@ public final class PoleGameTest implements FabricGameTest {
           int dropped = droppedWire(context, standing(WEST_X, POLE_Z).up(2), Hue.PLAIN);
           context.assertTrue(
               kept + dropped == spent, "wire spent " + spent + " must equal kept plus dropped");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -295,7 +286,7 @@ public final class PoleGameTest implements FabricGameTest {
     raisePole(context, EAST_X, 2);
     context.setBlockState(standing(EAST_X, 2), ModBlocks.REDSTONE_CELL);
     layRun(context, EAST_X, 2, POLE_Z, Hue.PLAIN);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 16);
     string(context, player, WEST_X, EAST_X);
     context.setBlockState(top(WEST_X).up(), Blocks.LIGHTNING_ROD);
     RedstoneCellBlockEntity cell = context.getBlockEntity(standing(EAST_X, 2));
@@ -309,8 +300,7 @@ public final class PoleGameTest implements FabricGameTest {
                 context.assertTrue(
                     cell.charge() == Hardwired.SERVER_CONFIG.power().lightningCharge(),
                     "one strike must fill once, got " + cell.charge());
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -319,17 +309,16 @@ public final class PoleGameTest implements FabricGameTest {
   public void honeycombOnAPoleWaxesItsCopperSpans(TestContext context) {
     raisePole(context, WEST_X, 2);
     raisePole(context, EAST_X, 2);
-    ConnectedTestPlayer player = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity player = lineman(context, Hue.PLAIN, 16);
     string(context, player, WEST_X, EAST_X);
-    player.hold(new ItemStack(Items.HONEYCOMB, 2), ItemStack.EMPTY);
+    TestPlayerItems.hold(player, new ItemStack(Items.HONEYCOMB, 2), ItemStack.EMPTY);
     context.assertTrue(
         use(context, player, standing(EAST_X, POLE_Z)).isAccepted(), "honeycomb must wax the span");
     context.assertTrue(spansAt(context, top(WEST_X)).getFirst().waxed(), "the span is waxed");
-    context.assertTrue(player.player().getMainHandStack().getCount() == 1, "one honeycomb used");
+    context.assertTrue(player.getMainHandStack().getCount() == 1, "one honeycomb used");
     context.assertFalse(
         use(context, player, top(EAST_X)).isAccepted(), "a waxed span takes no more wax");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
@@ -337,8 +326,8 @@ public final class PoleGameTest implements FabricGameTest {
     raisePole(context, WEST_X, 2);
     raisePole(context, EAST_X, 2);
     layRun(context, WEST_X, 1, POLE_Z, Hue.PLAIN);
-    ConnectedTestPlayer owner = lineman(context, Hue.PLAIN, 16);
-    ConnectedTestPlayer stranger = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity owner = lineman(context, Hue.PLAIN, 16);
+    ServerPlayerEntity stranger = lineman(context, Hue.PLAIN, 16);
     string(context, owner, WEST_X, EAST_X);
     WireEngine engine = WireEngine.of(context.getWorld());
     WireCell floor =
@@ -346,22 +335,20 @@ public final class PoleGameTest implements FabricGameTest {
             new WireFace(
                 context.getAbsolutePos(new BlockPos(WEST_X, FLOOR_Y, POLE_Z)), Direction.UP),
             Hue.PLAIN);
-    engine.reown(engine.grid().networkOf(floor), owner.id());
+    engine.reown(engine.grid().networkOf(floor), owner.getUuid());
     WireSpan sealed = spansAt(context, top(WEST_X)).getFirst();
-    context.assertTrue(owner.id().equals(sealed.owner()), "the seal must cover the span");
-    stranger.hold(new ItemStack(Items.HONEYCOMB), ItemStack.EMPTY);
+    context.assertTrue(owner.getUuid().equals(sealed.owner()), "the seal must cover the span");
+    TestPlayerItems.hold(stranger, new ItemStack(Items.HONEYCOMB), ItemStack.EMPTY);
     context.assertFalse(
         use(context, stranger, top(WEST_X)).isAccepted(), "a stranger may not wax a sealed span");
-    stranger.hold(new ItemStack(ModItems.wire(Hue.PLAIN), 16), ItemStack.EMPTY);
-    stranger.player().setSneaking(true);
+    TestPlayerItems.hold(stranger, new ItemStack(ModItems.wire(Hue.PLAIN), 16), ItemStack.EMPTY);
+    stranger.setSneaking(true);
     use(context, stranger, top(WEST_X));
     context.assertTrue(
         spansAt(context, top(WEST_X)).size() == 1, "a stranger may not take down a sealed span");
     context.assertTrue(wireHeld(stranger, Hue.PLAIN) == 16, "a stranger gains no wire");
-    owner.hold(new ItemStack(Items.HONEYCOMB), ItemStack.EMPTY);
+    TestPlayerItems.hold(owner, new ItemStack(Items.HONEYCOMB), ItemStack.EMPTY);
     context.assertTrue(use(context, owner, top(WEST_X)).isAccepted(), "the owner may wax it");
-    owner.leave();
-    stranger.leave();
-    context.complete();
+    TestPlayers.finish(context, owner, stranger);
   }
 }

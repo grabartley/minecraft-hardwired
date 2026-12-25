@@ -15,6 +15,8 @@ import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireGridNbt;
 import com.grahambartley.hardwired.wire.WireLaying;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
@@ -27,7 +29,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.property.Properties;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
-import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
@@ -345,11 +346,8 @@ public class WireGameTest implements FabricGameTest {
 
   @GameTest(templateName = BENCH)
   public void layingAndRemovingConservesItems(TestContext context) {
-    ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
-    player.getAbilities().creativeMode = false;
-    player.refreshPositionAfterTeleport(
-        net.minecraft.util.math.Vec3d.ofCenter(context.getAbsolutePos(standing(4, 4))));
-    player.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.wire(Hue.PLAIN), 3));
+    ServerPlayerEntity player = TestPlayers.join(context, standing(4, 4));
+    TestPlayerItems.hold(player, new ItemStack(ModItems.wire(Hue.PLAIN), 3));
     List<WireFace> faces =
         List.of(
             floorCell(context, 3, 4, Hue.PLAIN).face(),
@@ -362,7 +360,7 @@ public class WireGameTest implements FabricGameTest {
     context.assertFalse(
         engine(context).grid().contains(floorCell(context, 6, 4, Hue.PLAIN)),
         "laying must refuse to continue when out of items");
-    player.setStackInHand(Hand.MAIN_HAND, new ItemStack(ModItems.wire(Hue.PLAIN)));
+    TestPlayerItems.hold(player, new ItemStack(ModItems.wire(Hue.PLAIN)));
     faces.subList(0, 3).forEach(face -> WireLaying.remove(player, face));
     context.assertTrue(
         player.getInventory().count(ModItems.wire(Hue.PLAIN)) == 4,

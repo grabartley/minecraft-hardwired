@@ -12,6 +12,10 @@ import com.grahambartley.hardwired.wire.LampLook;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -19,6 +23,7 @@ import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
@@ -72,34 +77,34 @@ public class AdvancementTriggerGameTest implements FabricGameTest {
   }
 
   private static void expectAfterSettling(
-      TestContext context, ConnectedTestPlayer player, Identifier advancement, boolean earned) {
+      TestContext context, ServerPlayerEntity player, Identifier advancement, boolean earned) {
     context.waitAndRun(
         SETTLE,
         () -> {
           context.assertTrue(
-              player.hasEarned(advancement) == earned, advancement + " earned must be " + earned);
-          player.leave();
-          context.complete();
+              TestAdvancements.hasEarned(player, advancement) == earned,
+              advancement + " earned must be " + earned);
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH)
   public void aLampLitFromASwitchEarnsLetThereBeLight(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEARBY);
+    ServerPlayerEntity player = TestPlayers.join(context, NEARBY);
     poweredLampRun(context, floorSwitch());
     expectAfterSettling(context, player, LET_THERE_BE_LIGHT, true);
   }
 
   @GameTest(templateName = BENCH, batchId = "no-switch-nearby")
   public void aLampLitByRedstoneEarnsNothing(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEARBY);
+    ServerPlayerEntity player = TestPlayers.join(context, NEARBY);
     poweredLampRun(context, Blocks.REDSTONE_BLOCK.getDefaultState());
     expectAfterSettling(context, player, LET_THERE_BE_LIGHT, false);
   }
 
   @GameTest(templateName = BENCH)
   public void aPanelWithNoLampEarnsNothing(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEARBY);
+    ServerPlayerEntity player = TestPlayers.join(context, NEARBY);
     context.setBlockState(SOURCE, ModBlocks.LODESTONE_DYNAMO);
     context.setBlockState(
         INPUT,
@@ -109,7 +114,7 @@ public class AdvancementTriggerGameTest implements FabricGameTest {
         SETTLE / 2L,
         () ->
             DeviceActions.panel(
-                player.player(),
+                player,
                 new PanelActionPayload(
                     context.getAbsolutePos(INPUT),
                     new LampLook(Hue.RED, 9),
@@ -120,17 +125,17 @@ public class AdvancementTriggerGameTest implements FabricGameTest {
 
   @GameTest(templateName = BENCH)
   public void fillingAGeneratorDoesNotEarnChargedUp(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEARBY);
+    ServerPlayerEntity player = TestPlayers.join(context, NEARBY);
     context.setBlockState(SOURCE, ModBlocks.REDSTONE_GENERATOR);
-    player.hold(new ItemStack(Items.REDSTONE, 1), ItemStack.EMPTY);
-    player.useOn(new WireFace(context.getAbsolutePos(SOURCE), Direction.UP));
-    context.assertTrue(player.player().getMainHandStack().isEmpty(), "the dust must be used");
+    TestPlayerItems.hold(player, new ItemStack(Items.REDSTONE, 1), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, SOURCE, Direction.UP);
+    context.assertTrue(player.getMainHandStack().isEmpty(), "the dust must be used");
     expectAfterSettling(context, player, CHARGED_UP, false);
   }
 
   @GameTest(templateName = BENCH, tickLimit = 120)
   public void aLampGoingDarkEarnsLightsOut(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, NEARBY);
+    ServerPlayerEntity player = TestPlayers.join(context, NEARBY);
     context.setBlockState(SOURCE, ModBlocks.REDSTONE_CELL);
     context.setBlockState(INPUT, floorSwitch());
     context.setBlockState(LAMP, ModBlocks.LIGHT_STRIP);
@@ -146,9 +151,9 @@ public class AdvancementTriggerGameTest implements FabricGameTest {
     context.waitAndRun(
         3L * SETTLE,
         () -> {
-          context.assertTrue(player.hasEarned(LIGHTS_OUT), "a lamp can be the last device");
-          player.leave();
-          context.complete();
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, LIGHTS_OUT), "a lamp can be the last device");
+          TestPlayers.finish(context, player);
         });
   }
 }

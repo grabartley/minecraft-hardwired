@@ -14,16 +14,19 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayerSpec;
+import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.ActionResult;
@@ -32,7 +35,6 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
 
 public class LargeLiftGameTest implements FabricGameTest {
 
@@ -41,8 +43,8 @@ public class LargeLiftGameTest implements FabricGameTest {
     build(context, FULL_CHARGE);
     growToLarge(context);
     BlockPos farCell = LiftCorner.SOUTH_EAST.cell(inCar(LOW));
-    ConnectedTestPlayer near = riderFrom(context, LOW);
-    ConnectedTestPlayer far = ConnectedTestPlayer.joinAt(context, farCell);
+    ServerPlayerEntity near = riderFrom(context, LOW);
+    ServerPlayerEntity far = riderAt(context, farCell);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -63,8 +65,13 @@ public class LargeLiftGameTest implements FabricGameTest {
         () -> {
           context.assertFalse(riding(context, near), "near rider set down");
           context.assertFalse(riding(context, far), "far rider set down");
+          expectInCar(context, near, HIGH, "near rider");
+          context.assertEquals(
+              context.getAbsolutePos(LiftCorner.SOUTH_EAST.cell(inCar(HIGH))),
+              far.getBlockPos(),
+              "the far rider's cell");
           context.assertTrue(isOpen(context, HIGH), "the gate opens on to the large car");
-          finish(context, near, far);
+          TestPlayers.finish(context, near, far);
         });
   }
 
@@ -72,7 +79,7 @@ public class LargeLiftGameTest implements FabricGameTest {
   public void aBlockInAnyColumnRefusesALargeLift(TestContext context) {
     build(context, FULL_CHARGE);
     growToLarge(context);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -84,7 +91,7 @@ public class LargeLiftGameTest implements FabricGameTest {
         START_TICK + 10,
         () -> {
           context.assertFalse(riding(context, rider), "no ride into a blocked column");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
@@ -121,7 +128,7 @@ public class LargeLiftGameTest implements FabricGameTest {
     context.setBlockState(new BlockPos(GATE_X, HEAD_Y - 1, COLUMN_Z + 1), Blocks.STONE);
     wire(engine, new BlockPos(GATE_X, HEAD_Y - 1, COLUMN_Z + 1), Direction.UP, context);
     wire(engine, LiftCorner.SOUTH_WEST.cell(HEAD), Direction.WEST, context);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -134,7 +141,7 @@ public class LargeLiftGameTest implements FabricGameTest {
         START_TICK + 4,
         () -> {
           context.assertTrue(riding(context, rider), "powered through a far cell");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
@@ -170,9 +177,10 @@ public class LargeLiftGameTest implements FabricGameTest {
   public void placingALargeLiftFillsFourCellsFacingOut(TestContext context) {
     BlockPos placed = new BlockPos(COLUMN_X, HEAD_Y, COLUMN_Z);
     BlockPos absolute = context.getAbsolutePos(placed);
-    PlayerEntity player = context.createMockPlayer(GameMode.CREATIVE);
+    ServerPlayerEntity player =
+        TestPlayers.join(context, TestPlayerSpec.at(placed.north(2)).creative());
     ItemStack stack = new ItemStack(ModBlocks.LARGE_LIFT);
-    player.setStackInHand(Hand.MAIN_HAND, stack);
+    TestPlayerItems.hold(player, stack);
     BlockHitResult hit =
         new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
     ActionResult result =

@@ -18,6 +18,9 @@ import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireRules;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
@@ -27,6 +30,7 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -97,15 +101,11 @@ public class CircuitGameTest implements FabricGameTest {
   }
 
   private static void place(
-      TestContext context,
-      ConnectedTestPlayer player,
-      Design design,
-      float yaw,
-      BlockPos relative) {
-    player.player().setYaw(yaw);
-    player.player().setHeadYaw(yaw);
-    player.hold(circuitItem(design), ItemStack.EMPTY);
-    player.useOn(new WireFace(context.getAbsolutePos(relative.down()), Direction.UP));
+      TestContext context, ServerPlayerEntity player, Design design, float yaw, BlockPos relative) {
+    player.setYaw(yaw);
+    player.setHeadYaw(yaw);
+    TestPlayerItems.hold(player, circuitItem(design), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, relative.down(), Direction.UP);
   }
 
   private static void flipSwitch(TestContext context) {
@@ -143,7 +143,7 @@ public class CircuitGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void aPlacedInverterFollowsItsInputWire(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     buildSwitchAndInput(context);
     layOutput(context);
     place(context, player, INVERTER, YAW_NORTH, CIRCUIT);
@@ -161,8 +161,7 @@ public class CircuitGameTest implements FabricGameTest {
                     SETTLE_TICKS,
                     () -> {
                       context.assertTrue(outputOn(context), "the output must come back");
-                      player.leave();
-                      context.complete();
+                      TestPlayers.finish(context, player);
                     });
               });
         });
@@ -170,7 +169,7 @@ public class CircuitGameTest implements FabricGameTest {
 
   @GameTest(templateName = BENCH)
   public void placingTurnsTheDesignByThePlacersFacing(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     Design design =
         new Design(List.of(PortMode.INPUT, PortMode.OUTPUT, PortMode.UNUSED, PortMode.UNUSED));
     float[] yaws = {YAW_NORTH, YAW_EAST, YAW_SOUTH, YAW_WEST};
@@ -189,14 +188,13 @@ public class CircuitGameTest implements FabricGameTest {
       context.assertTrue(circuit.turns() == index, "the turns must be stored");
       context.assertTrue(circuit.design().equals(design), "the design must be on the block");
     }
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void aTurnedBlockDrivesItsTurnedSide(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     place(context, player, ALWAYS_ON, YAW_EAST, CIRCUIT);
     for (int z = 2; z <= 3; z++) {
       lay(context, 4, z, Hue.RED);
@@ -207,14 +205,13 @@ public class CircuitGameTest implements FabricGameTest {
           context.assertTrue(
               WireEngine.of(context.getWorld()).isOn(context.getAbsolutePos(at(4, 3)), Hue.RED),
               "design east placed facing east must drive the south side");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void anUnusedSideLinksNoGridThroughTheBlock(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     buildSwitchAndInput(context);
     place(context, player, INVERTER, YAW_NORTH, CIRCUIT);
     context.setBlockState(at(4, 3), ModBlocks.LODESTONE_DYNAMO);
@@ -229,15 +226,14 @@ public class CircuitGameTest implements FabricGameTest {
               engine.grid().networksTouching(context.getAbsolutePos(at(2, 1))).stream()
                   .allMatch(network -> network.gridSupply() == 0),
               "a source on an unused side must not feed a used port's wire");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void wireOnAnUnusedSideNeitherFeedsNorIsDriven(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     place(context, player, ALWAYS_ON, YAW_NORTH, CIRCUIT);
     for (int z = 2; z <= 3; z++) {
       lay(context, 4, z, Hue.BLUE);
@@ -251,8 +247,7 @@ public class CircuitGameTest implements FabricGameTest {
           context.assertFalse(
               engine.isOn(context.getAbsolutePos(at(4, 3)), Hue.BLUE),
               "wire on an unused side must not be driven");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -280,7 +275,7 @@ public class CircuitGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void everyWireOnASideJoinsItsPort(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     buildSwitchAndInput(context);
     place(context, player, INVERTER, YAW_NORTH, CIRCUIT);
     WireEngine engine = WireEngine.of(context.getWorld());
@@ -301,8 +296,7 @@ public class CircuitGameTest implements FabricGameTest {
               () -> {
                 context.assertFalse(
                     engine.isOn(circuit, Hue.RED), "one wire on the input side is enough");
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -310,7 +304,7 @@ public class CircuitGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void oneNetworkOnTwoSidesFollowsTheDrivingSide(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     place(context, player, ALWAYS_ON, YAW_NORTH, CIRCUIT);
     lay(context, 5, 1, Hue.RED);
     lay(context, 5, 0, Hue.RED);
@@ -321,15 +315,14 @@ public class CircuitGameTest implements FabricGameTest {
           context.assertTrue(
               WireEngine.of(context.getWorld()).isOn(context.getAbsolutePos(at(5, 0)), Hue.RED),
               "the output side must hold the network on");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 60)
   public void aSettledBlockStopsTickingAndAClockKeepsGoing(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     place(context, player, INVERTER, YAW_NORTH, CIRCUIT);
     BlockPos clock = at(6, 6);
     place(context, player, CLOCK, YAW_NORTH, clock);
@@ -352,15 +345,14 @@ public class CircuitGameTest implements FabricGameTest {
                   .getBlockTickScheduler()
                   .isQueued(context.getAbsolutePos(clock), ModBlocks.CIRCUIT_BLOCK),
               "a running clock must stay scheduled");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void aLoopThroughOutsideWireHoldsOnLikeAnyLoop(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     Design buffer =
         new Design(
             WEST_IN_EAST_OUT,
@@ -392,8 +384,7 @@ public class CircuitGameTest implements FabricGameTest {
                           WireEngine.of(context.getWorld())
                               .isOn(context.getAbsolutePos(at(5, 0)), Hue.PLAIN),
                           "a loop through outside wire is memory");
-                      player.leave();
-                      context.complete();
+                      TestPlayers.finish(context, player);
                     });
               });
         });
@@ -402,7 +393,7 @@ public class CircuitGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 60)
   public void aLatchKeepsItsStateThroughAReload(TestContext context) {
     TestPower.keepFed(context);
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     buildSwitchAndInput(context);
     layOutput(context);
     place(context, player, LATCH, YAW_NORTH, CIRCUIT);
@@ -427,15 +418,14 @@ public class CircuitGameTest implements FabricGameTest {
                     java.util.Arrays.equals(reloaded.memory(), circuit.memory()),
                     "the runtime state must be saved");
                 context.assertTrue(reloaded.memory()[0] == 1, "the latch must stay set");
-                player.leave();
-                context.complete();
+                TestPlayers.finish(context, player);
               });
         });
   }
 
   @GameTest(templateName = BENCH)
   public void aBrokenCircuitBlockDropsItsDesignOnly(TestContext context) {
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, STANDING);
+    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     place(context, player, INVERTER, YAW_WEST, CIRCUIT);
     context.getWorld().breakBlock(context.getAbsolutePos(CIRCUIT), true);
     context.waitAndRun(
@@ -450,8 +440,7 @@ public class CircuitGameTest implements FabricGameTest {
           context.assertTrue(
               ItemStack.areItemsAndComponentsEqual(dropped, circuitItem(INVERTER)),
               "the drop must stack with a freshly made block");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 }

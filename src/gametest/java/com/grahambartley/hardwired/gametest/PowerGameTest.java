@@ -13,6 +13,10 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
@@ -23,6 +27,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.AfterBatch;
 import net.minecraft.test.BeforeBatch;
@@ -84,8 +89,8 @@ public class PowerGameTest implements FabricGameTest {
     return cell;
   }
 
-  private static ConnectedTestPlayer playerBeside(TestContext context, int x) {
-    return ConnectedTestPlayer.joinAt(context, at(x, 3));
+  private static ServerPlayerEntity playerBeside(TestContext context, int x) {
+    return TestPlayers.join(context, at(x, 3));
   }
 
   @GameTest(templateName = BENCH)
@@ -94,17 +99,16 @@ public class PowerGameTest implements FabricGameTest {
     int dustCharge = Hardwired.SERVER_CONFIG.power().dustCharge();
     cell.setCharge(cell.capacity() - 3 * dustCharge - 1);
     int before = cell.charge();
-    ConnectedTestPlayer player = playerBeside(context, 0);
-    player.hold(new ItemStack(Items.REDSTONE, 5), ItemStack.EMPTY);
-    player.useOn(new WireFace(context.getAbsolutePos(CELL), Direction.UP));
+    ServerPlayerEntity player = playerBeside(context, 0);
+    TestPlayerItems.hold(player, new ItemStack(Items.REDSTONE, 5), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertTrue(count(player) == 2, "only three dust fit, " + count(player) + " left");
     context.assertTrue(cell.charge() == before + 3 * dustCharge, "wrong charge " + cell.charge());
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
-  private static int count(ConnectedTestPlayer player) {
-    return player.player().getMainHandStack().getCount();
+  private static int count(ServerPlayerEntity player) {
+    return player.getMainHandStack().getCount();
   }
 
   @GameTest(templateName = BENCH)
@@ -114,49 +118,46 @@ public class PowerGameTest implements FabricGameTest {
     int capacity = cell.capacity();
     cell.setCharge(capacity - dustCharge - 1);
     int before = cell.charge();
-    ConnectedTestPlayer first = playerBeside(context, 0);
-    ConnectedTestPlayer second = playerBeside(context, 2);
-    first.hold(new ItemStack(Items.REDSTONE, 3), ItemStack.EMPTY);
-    second.hold(new ItemStack(Items.REDSTONE, 3), ItemStack.EMPTY);
-    WireFace top = new WireFace(context.getAbsolutePos(CELL), Direction.UP);
-    first.useOn(top);
-    second.useOn(top);
+    ServerPlayerEntity first = playerBeside(context, 0);
+    ServerPlayerEntity second = playerBeside(context, 2);
+    TestPlayerItems.hold(first, new ItemStack(Items.REDSTONE, 3), ItemStack.EMPTY);
+    TestPlayerItems.hold(second, new ItemStack(Items.REDSTONE, 3), ItemStack.EMPTY);
+    ClientActions.useOn(context, first, CELL, Direction.UP);
+    ClientActions.useOn(context, second, CELL, Direction.UP);
     context.assertTrue(
         count(first) + count(second) == 5, "one dust must go, not " + count(first) + count(second));
     context.assertTrue(cell.charge() == before + dustCharge, "one dust must add its charge once");
     context.assertTrue(cell.charge() <= capacity, "a cell must never overcharge");
-    first.leave();
-    second.leave();
-    context.complete();
+    TestPlayers.finish(context, first, second);
   }
 
   @GameTest(templateName = BENCH)
   public void aFullCellRefusesRedstoneAndUsesNone(TestContext context) {
     RedstoneCellBlockEntity cell = cell(context);
     cell.setCharge(cell.capacity());
-    ConnectedTestPlayer player = playerBeside(context, 0);
-    player.hold(new ItemStack(Items.REDSTONE_BLOCK, 2), ItemStack.EMPTY);
-    player.useOn(new WireFace(context.getAbsolutePos(CELL), Direction.UP));
+    ServerPlayerEntity player = playerBeside(context, 0);
+    TestPlayerItems.hold(player, new ItemStack(Items.REDSTONE_BLOCK, 2), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertTrue(count(player) == 2, "a refused block must stay in the hand");
     context.assertTrue(cell.charge() == cell.capacity(), "charge must not move");
-    context.assertFalse(player.hasEarned(CHARGED_UP), "a refused fill earns nothing");
-    player.leave();
-    context.complete();
+    context.assertFalse(
+        TestAdvancements.hasEarned(player, CHARGED_UP), "a refused fill earns nothing");
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
   public void aRedstoneBlockIsWorthNineDustAndEarnsChargedUp(TestContext context) {
     RedstoneCellBlockEntity cell = cell(context);
-    ConnectedTestPlayer player = playerBeside(context, 0);
-    player.hold(new ItemStack(Items.REDSTONE_BLOCK, 1), ItemStack.EMPTY);
-    player.useOn(new WireFace(context.getAbsolutePos(CELL), Direction.UP));
+    ServerPlayerEntity player = playerBeside(context, 0);
+    TestPlayerItems.hold(player, new ItemStack(Items.REDSTONE_BLOCK, 1), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertTrue(
         cell.charge() == 9 * Hardwired.SERVER_CONFIG.power().dustCharge(),
         "wrong charge " + cell.charge());
-    context.assertTrue(player.player().getMainHandStack().isEmpty(), "the block must be used");
-    context.assertTrue(player.hasEarned(CHARGED_UP), "filling a cell earns Charged Up");
-    player.leave();
-    context.complete();
+    context.assertTrue(player.getMainHandStack().isEmpty(), "the block must be used");
+    context.assertTrue(
+        TestAdvancements.hasEarned(player, CHARGED_UP), "filling a cell earns Charged Up");
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH)
@@ -191,14 +192,13 @@ public class PowerGameTest implements FabricGameTest {
     context.assertTrue(
         dropped.getOrDefault(ModComponents.CELL_CHARGE, 0) == charge, "the charge must drop");
     drops.get(0).discard();
-    ConnectedTestPlayer player = playerBeside(context, 0);
-    player.hold(dropped.copy(), ItemStack.EMPTY);
-    player.useOn(floor(context, 1, 1));
+    ServerPlayerEntity player = playerBeside(context, 0);
+    TestPlayerItems.hold(player, dropped.copy(), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, new BlockPos(1, FLOOR_Y, 1), Direction.UP);
     RedstoneCellBlockEntity placed = context.getBlockEntity(CELL);
     context.assertTrue(placed.charge() == charge, "placing must bring the charge back");
     context.expectBlockProperty(CELL, RedstoneCellBlock.LEVEL, 3);
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, tickLimit = 200)
@@ -233,7 +233,7 @@ public class PowerGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void lightningOnAWiredRodFillsTheCellOnce(TestContext context) {
     RedstoneCellBlockEntity cell = wiredCell(context);
-    ConnectedTestPlayer player = playerBeside(context, 1);
+    ServerPlayerEntity player = playerBeside(context, 1);
     context.setBlockState(FAR_END, Blocks.LIGHTNING_ROD);
     context.waitAndRun(
         SETTLE_TICKS,
@@ -245,9 +245,9 @@ public class PowerGameTest implements FabricGameTest {
                 context.assertTrue(
                     cell.charge() == Hardwired.SERVER_CONFIG.power().lightningCharge(),
                     "one strike must fill once, got " + cell.charge());
-                context.assertTrue(player.hasEarned(CAUGHT_LIGHTNING), "a strike must earn it");
-                player.leave();
-                context.complete();
+                context.assertTrue(
+                    TestAdvancements.hasEarned(player, CAUGHT_LIGHTNING), "a strike must earn it");
+                TestPlayers.finish(context, player);
               });
         });
   }
@@ -308,15 +308,15 @@ public class PowerGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, batchId = DAY_BATCH, skyAccess = true, tickLimit = 160)
   public void aSolarPanelFillsCellsByDay(TestContext context) {
     RedstoneCellBlockEntity cell = wiredCell(context);
-    ConnectedTestPlayer player = playerBeside(context, 5);
+    ServerPlayerEntity player = playerBeside(context, 5);
     context.setBlockState(FAR_END, ModBlocks.SOLAR_PANEL);
     context.waitAndRun(
         SOLAR_TICKS,
         () -> {
           assertSolar(context, cell, true);
-          context.assertTrue(player.hasEarned(SUN_POWER), "a panel filling a cell earns it");
-          player.leave();
-          context.complete();
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, SUN_POWER), "a panel filling a cell earns it");
+          TestPlayers.finish(context, player);
         });
   }
 

@@ -10,6 +10,8 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -18,6 +20,7 @@ import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
 import net.minecraft.test.AfterBatch;
@@ -209,23 +212,26 @@ public class WireEdgeGameTest implements FabricGameTest {
     WireFace far = new WireFace(near.pos().up(range + 8), Direction.UP);
     engine(context).lay(new WireCell(near, Hue.PLAIN));
     engine(context).lay(new WireCell(far, Hue.PLAIN));
-    ConnectedTestPlayer player = ConnectedTestPlayer.joinAt(context, feet);
-    player.hold(new ItemStack(ModItems.wire(Hue.PLAIN)), ItemStack.EMPTY);
+    ServerPlayerEntity player = TestPlayers.join(context, feet);
+    TestPlayerItems.hold(player, new ItemStack(ModItems.wire(Hue.PLAIN)), ItemStack.EMPTY);
     context.waitAndRun(
         VIEW_TICKS,
         () -> {
-          context.assertTrue(player.shownCellsAt(near.pos()).size() == 1, "near wire shows");
-          context.assertTrue(player.receivedCellsAt(far.pos()).isEmpty(), "far wire stays unsent");
+          context.assertTrue(
+              SentWire.shownCellsAt(player, near.pos()).size() == 1, "near wire shows");
+          context.assertTrue(
+              SentWire.receivedCellsAt(player, far.pos()).isEmpty(), "far wire stays unsent");
           Vec3d above = Vec3d.ofBottomCenter(far.pos());
-          player.player().refreshPositionAndAngles(above.x, above.y, above.z, 0.0F, 0.0F);
+          player.refreshPositionAndAngles(above.x, above.y, above.z, 0.0F, 0.0F);
         });
     context.waitAndRun(
         VIEW_TICKS * 2,
         () -> {
-          context.assertTrue(player.shownCellsAt(far.pos()).size() == 1, "far wire now shows");
-          context.assertTrue(player.shownCellsAt(near.pos()).isEmpty(), "left wire is cleared");
-          player.leave();
-          context.complete();
+          context.assertTrue(
+              SentWire.shownCellsAt(player, far.pos()).size() == 1, "far wire now shows");
+          context.assertTrue(
+              SentWire.shownCellsAt(player, near.pos()).isEmpty(), "left wire is cleared");
+          TestPlayers.finish(context, player);
         });
   }
 }

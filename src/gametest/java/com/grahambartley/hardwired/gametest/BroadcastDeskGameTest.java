@@ -20,7 +20,9 @@ import com.grahambartley.hardwired.radio.SongClock;
 import com.grahambartley.hardwired.radio.VoiceFormat;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.wire.WireEngine;
-import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -29,6 +31,7 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -44,7 +47,7 @@ public class BroadcastDeskGameTest implements FabricGameTest {
   public void aPausedPlaceSurvivesASaveAndClearsWhenItShould(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(SETTLE, () -> goOnAirWithSong(context, player));
     context.waitAndRun(
         SETTLE + BEAT,
@@ -74,8 +77,7 @@ public class BroadcastDeskGameTest implements FabricGameTest {
           act(context, player, PANEL, DeskAction.PLAY);
           act(context, player, PANEL, DeskAction.EJECT);
           context.assertTrue(desk(context).songPlace() == SongClock.NO_PLACE, "eject clears it");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -83,7 +85,7 @@ public class BroadcastDeskGameTest implements FabricGameTest {
   public void pressingPlayTwiceDoesNotRestartTheSong(TestContext context) {
     TestPower.keepFed(context);
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     long[] start = new long[1];
     context.waitAndRun(SETTLE, () -> goOnAirWithSong(context, player));
     context.waitAndRun(
@@ -92,18 +94,17 @@ public class BroadcastDeskGameTest implements FabricGameTest {
           start[0] = desk(context).songStart();
           act(context, player, PANEL, DeskAction.PLAY);
           context.assertTrue(desk(context).songStart() == start[0], "the song carries on");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
   public void mastsFitThemselvesToTheColumnInEveryChange(TestContext context) {
-    ConnectedTestPlayer player = playerAt(context, 4);
+    ServerPlayerEntity player = playerAt(context, 4);
     context.setBlockState(FOOT, ModBlocks.RADIO_MAST);
     for (int y = 0; y < 3; y++) {
-      player.hold(new ItemStack(ModBlocks.RADIO_MAST), ItemStack.EMPTY);
-      player.useOn(new WireFace(context.getAbsolutePos(FOOT.up(y)), Direction.UP));
+      TestPlayerItems.hold(player, new ItemStack(ModBlocks.RADIO_MAST), ItemStack.EMPTY);
+      ClientActions.useOn(context, player, FOOT.up(y), Direction.UP);
     }
     context.expectBlockProperty(FOOT, RadioMastBlock.TIER, 0);
     context.expectBlockProperty(FOOT.up(1), RadioMastBlock.TIER, 1);
@@ -115,54 +116,48 @@ public class BroadcastDeskGameTest implements FabricGameTest {
     context.getWorld().breakBlock(context.getAbsolutePos(FOOT.up(1)), false);
     context.expectBlockProperty(FOOT.up(2), RadioMastBlock.TIER, 0);
     context.expectBlockProperty(FOOT.up(3), RadioMastBlock.TIER, 1);
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 40)
   public void honeycombWaxesAMastAndAnAxeScrapesIt(TestContext context) {
     context.setBlockState(FOOT, ModBlocks.RADIO_MAST);
-    ConnectedTestPlayer player = playerAt(context, 5);
-    WireFace top = new WireFace(context.getAbsolutePos(FOOT), Direction.UP);
-    player.hold(new ItemStack(Items.HONEYCOMB), ItemStack.EMPTY);
-    player.useOn(top);
+    ServerPlayerEntity player = playerAt(context, 5);
+    TestPlayerItems.hold(player, new ItemStack(Items.HONEYCOMB), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, FOOT, Direction.UP);
     context.expectBlockProperty(FOOT, CopperCare.WAXED, true);
-    context.assertTrue(player.player().getMainHandStack().isEmpty(), "the wax must be used up");
-    player.hold(new ItemStack(Items.IRON_AXE), ItemStack.EMPTY);
-    player.useOn(top);
+    context.assertTrue(player.getMainHandStack().isEmpty(), "the wax must be used up");
+    TestPlayerItems.hold(player, new ItemStack(Items.IRON_AXE), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, FOOT, Direction.UP);
     context.expectBlockProperty(FOOT, CopperCare.WAXED, false);
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
   public void twoPlayersFightingOverADiscKeepExactlyOne(TestContext context) {
     placeDesk(context, PANEL);
-    ConnectedTestPlayer first = playerAt(context, 2);
-    ConnectedTestPlayer second = playerAt(context, 4);
-    first.hold(new ItemStack(Items.MUSIC_DISC_13), ItemStack.EMPTY);
-    second.hold(new ItemStack(Items.MUSIC_DISC_13), ItemStack.EMPTY);
-    WireFace top = new WireFace(context.getAbsolutePos(DESK), Direction.UP);
-    first.useOn(top);
-    second.useOn(top);
+    ServerPlayerEntity first = playerAt(context, 2);
+    ServerPlayerEntity second = playerAt(context, 4);
+    TestPlayerItems.hold(first, new ItemStack(Items.MUSIC_DISC_13), ItemStack.EMPTY);
+    TestPlayerItems.hold(second, new ItemStack(Items.MUSIC_DISC_13), ItemStack.EMPTY);
+    ClientActions.useOn(context, first, DESK, Direction.UP);
+    ClientActions.useOn(context, second, DESK, Direction.UP);
     context.assertTrue(desk(context).hasDisc(), "the first disc must go in");
     context.assertTrue(discsHeld(first) == 0, "the first player gave theirs up");
     context.assertTrue(discsHeld(second) == 1, "the second disc must stay in the hand");
-    second.hold(ItemStack.EMPTY, ItemStack.EMPTY);
+    TestPlayerItems.hold(second, ItemStack.EMPTY, ItemStack.EMPTY);
     act(context, first, PANEL, DeskAction.EJECT);
     act(context, second, PANEL, DeskAction.EJECT);
     context.assertFalse(desk(context).hasDisc(), "the disc must come out");
     context.assertTrue(
         discsHeld(first) + discsHeld(second) == 1, "exactly one player takes the disc");
-    first.leave();
-    second.leave();
-    context.complete();
+    TestPlayers.finish(context, first, second);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
   public void breakingAnyCellTakesTheWholeDeskAndDropsItsDiscOnce(TestContext context) {
     placeDesk(context, PANEL);
-    ConnectedTestPlayer player = playerAt(context, 2);
+    ServerPlayerEntity player = playerAt(context, 2);
     insertDisc(context, player);
     context.getWorld().breakBlock(context.getAbsolutePos(TOP), true);
     context.expectBlock(Blocks.AIR, PANEL);
@@ -180,8 +175,7 @@ public class BroadcastDeskGameTest implements FabricGameTest {
             .mapToInt(item -> item.getStack().getCount())
             .sum();
     context.assertTrue(desks == 1, "one Desk must drop, not " + desks);
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 40)
@@ -206,12 +200,12 @@ public class BroadcastDeskGameTest implements FabricGameTest {
     wiredCell(context, 200);
     placeDesk(context, PANEL);
     raiseTower(context, MASTS, true);
-    ConnectedTestPlayer owner = playerAt(context, 2);
-    ConnectedTestPlayer stranger = playerAt(context, 4);
+    ServerPlayerEntity owner = playerAt(context, 2);
+    ServerPlayerEntity stranger = playerAt(context, 4);
     WireEngine engine = WireEngine.of(context.getWorld());
     engine.grid().networksTouching(context.getAbsolutePos(PANEL)).stream()
         .findFirst()
-        .ifPresent(network -> engine.reown(network, owner.id()));
+        .ifPresent(network -> engine.reown(network, owner.getUuid()));
     context.waitAndRun(
         SETTLE,
         () -> {
@@ -219,9 +213,7 @@ public class BroadcastDeskGameTest implements FabricGameTest {
           context.assertFalse(desk(context).wantsAir(), "a stranger must not work a sealed Desk");
           act(context, owner, PANEL, DeskAction.TOGGLE_AIR);
           context.assertTrue(desk(context).wantsAir(), "the owner must work it");
-          owner.leave();
-          stranger.leave();
-          context.complete();
+          TestPlayers.finish(context, owner, stranger);
         });
   }
 
@@ -230,58 +222,53 @@ public class BroadcastDeskGameTest implements FabricGameTest {
     wiredCell(context, 200);
     placeDesk(context, PANEL);
     context.setBlockState(RADIO, ModBlocks.RADIO);
-    ConnectedTestPlayer spectator = playerAt(context, 3);
-    ConnectedTestPlayer distant = playerAt(context, 3);
-    spectator.player().changeGameMode(GameMode.SPECTATOR);
-    distant.player().requestTeleport(0, 200, 0);
-    for (ConnectedTestPlayer player : new ConnectedTestPlayer[] {spectator, distant}) {
+    ServerPlayerEntity spectator = playerAt(context, 3);
+    ServerPlayerEntity distant = playerAt(context, 3);
+    spectator.changeGameMode(GameMode.SPECTATOR);
+    distant.requestTeleport(0, 200, 0);
+    for (ServerPlayerEntity player : new ServerPlayerEntity[] {spectator, distant}) {
       setRadio(context, player, false, Frequency.MAX, 10);
       act(context, player, PANEL, DeskAction.TOGGLE_AIR);
     }
     context.assertTrue(radio(context).isOn(), "the Radio must stay on");
     context.assertTrue(radio(context).frequency() == Frequency.DEFAULT, "the dial must not move");
     context.assertFalse(desk(context).wantsAir(), "the Desk must stay off the air");
-    spectator.leave();
-    distant.leave();
-    context.complete();
+    TestPlayers.finish(context, spectator, distant);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
   public void aPositionFarAwayIsNeverLoadedByADeskOrRadioPacket(TestContext context) {
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     BlockPos far = new BlockPos(1_000_000, 64, 1_000_000);
     int chunkX = ChunkSectionPos.getSectionCoord(far.getX());
     int chunkZ = ChunkSectionPos.getSectionCoord(far.getZ());
     ServerWorld world = context.getWorld();
     context.assertFalse(world.isChunkLoaded(chunkX, chunkZ), "the far chunk must start unloaded");
     for (DeskAction action : DeskAction.values()) {
-      DeskActions.act(player.player(), new DeskActionPayload(far, action.ordinal(), 0));
+      DeskActions.act(player, new DeskActionPayload(far, action.ordinal(), 0));
     }
-    DeskVoice.frame(
-        player.player(), new VoiceFramePayload(far, new byte[VoiceFormat.MOST_FRAME_BYTES]));
-    RadioActions.set(player.player(), new RadioSetPayload(far, false, Frequency.MAX, 0));
+    DeskVoice.frame(player, new VoiceFramePayload(far, new byte[VoiceFormat.MOST_FRAME_BYTES]));
+    RadioActions.set(player, new RadioSetPayload(far, false, Frequency.MAX, 0));
     context.assertFalse(world.isChunkLoaded(chunkX, chunkZ), "the far chunk must stay unloaded");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
   public void anActionOnAnythingButADeskIsIgnored(TestContext context) {
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.setBlockState(PANEL, Blocks.STONE);
     context.assertFalse(
-        DeskActions.mayWork(player.player(), context.getAbsolutePos(PANEL)), "stone is not a Desk");
+        DeskActions.mayWork(player, context.getAbsolutePos(PANEL)), "stone is not a Desk");
     act(context, player, PANEL, DeskAction.TOGGLE_AIR);
     context.expectBlock(Blocks.STONE, PANEL);
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
   public void aSecondAirToggleInTheSameMomentIsDropped(TestContext context) {
     wiredCell(context, 200);
     placeDesk(context, PANEL);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     act(context, player, PANEL, DeskAction.TOGGLE_AIR);
     act(context, player, PANEL, DeskAction.TOGGLE_AIR);
     context.assertTrue(desk(context).wantsAir(), "only the first toggle may land");
@@ -290,8 +277,7 @@ public class BroadcastDeskGameTest implements FabricGameTest {
         () -> {
           act(context, player, PANEL, DeskAction.TOGGLE_AIR);
           context.assertFalse(desk(context).wantsAir(), "a later toggle lands");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -299,25 +285,24 @@ public class BroadcastDeskGameTest implements FabricGameTest {
   public void anActionNumberThatDoesNotExistIsIgnored(TestContext context) {
     wiredCell(context, 200);
     placeDesk(context, PANEL);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     int wrapsToToggleAir = DeskAction.TOGGLE_AIR.ordinal() + DeskAction.values().length;
     DeskActions.act(
-        player.player(), new DeskActionPayload(context.getAbsolutePos(PANEL), wrapsToToggleAir, 0));
+        player, new DeskActionPayload(context.getAbsolutePos(PANEL), wrapsToToggleAir, 0));
     context.assertFalse(desk(context).wantsAir(), "an unknown action must do nothing");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)
   public void aDeskKeepsItsSettingsThroughASaveAndNeverOffersItsDiscToACopy(TestContext context) {
     buildStation(context, 500);
-    ConnectedTestPlayer player = playerAt(context, 3);
+    ServerPlayerEntity player = playerAt(context, 3);
     context.waitAndRun(
         SETTLE,
         () -> {
           goOnAirWithSong(context, player);
           DeskActions.act(
-              player.player(),
+              player,
               new DeskActionPayload(
                   context.getAbsolutePos(PANEL), DeskAction.SET_FREQUENCY.ordinal(), 1387));
           var registries = context.getWorld().getRegistryManager();
@@ -334,18 +319,17 @@ public class BroadcastDeskGameTest implements FabricGameTest {
           NbtCompound copied = saved.copy();
           reloaded.removeFromCopiedStackNbt(copied);
           context.assertFalse(copied.contains("disc"), "a copied block must not carry the disc");
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 40)
   public void aDeskPlacedFromTheItemTakesItsThreeCells(TestContext context) {
-    ConnectedTestPlayer player = playerAt(context, 4);
+    ServerPlayerEntity player = playerAt(context, 4);
     context.setBlockState(at(4, 4), Blocks.STONE);
-    player.hold(new ItemStack(ModBlocks.BROADCAST_DESK), ItemStack.EMPTY);
-    player.player().setYaw(180F);
-    player.useOn(new WireFace(context.getAbsolutePos(at(4, 4)), Direction.UP));
+    TestPlayerItems.hold(player, new ItemStack(ModBlocks.BROADCAST_DESK), ItemStack.EMPTY);
+    player.setYaw(180F);
+    ClientActions.useOn(context, player, at(4, 4), Direction.UP);
     BlockPos desk = at(4, 4).up();
     BlockPos panel = desk.west();
     Block expected = ModBlocks.BROADCAST_DESK;
@@ -358,7 +342,6 @@ public class BroadcastDeskGameTest implements FabricGameTest {
     context.assertTrue(
         context.getBlockEntity(panel) instanceof BroadcastDeskBlockEntity,
         "the panel owns the block entity");
-    player.leave();
-    context.complete();
+    TestPlayers.finish(context, player);
   }
 }

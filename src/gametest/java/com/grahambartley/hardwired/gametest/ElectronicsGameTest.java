@@ -14,17 +14,23 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.ReceivedPackets;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
 import net.minecraft.network.message.ChatVisibility;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.AfterBatch;
 import net.minecraft.test.BeforeBatch;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.text.Text;
+import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -87,14 +93,14 @@ public class ElectronicsGameTest implements FabricGameTest {
     return cell;
   }
 
-  private static ConnectedTestPlayer playerAt(TestContext context, int x) {
-    return ConnectedTestPlayer.joinAt(context, at(x, 3));
+  private static ServerPlayerEntity playerAt(TestContext context, int x) {
+    return TestPlayers.join(context, at(x, 3));
   }
 
   @GameTest(templateName = BENCH, tickLimit = 240)
   public void anAlarmStopsOutOfChargeAndRestartsWhenCharged(TestContext context) {
     RedstoneCellBlockEntity cell = buildAlarm(context, 1);
-    ConnectedTestPlayer player = playerAt(context, 4);
+    ServerPlayerEntity player = playerAt(context, 4);
     context.waitAndRun(SETTLE_TICKS, () -> context.useBlock(SWITCH));
     context.waitAndRun(
         SETTLE_TICKS + BEAT_TICKS + SETTLE_TICKS * 2L,
@@ -108,7 +114,8 @@ public class ElectronicsGameTest implements FabricGameTest {
           context.expectBlockProperty(ALARM, AlarmBlock.POWERED, false);
           expectStatus(context, ALARM, DeviceStatus.OUT_OF_FUEL);
           context.assertTrue(cell.charge() == 0, "the charge must be used up");
-          context.assertTrue(player.hasEarned(LIGHTS_OUT), "the last stop must earn Lights Out");
+          context.assertTrue(
+              TestAdvancements.hasEarned(player, LIGHTS_OUT), "the last stop must earn Lights Out");
           cell.fill(50);
         });
     context.waitAndRun(
@@ -116,8 +123,7 @@ public class ElectronicsGameTest implements FabricGameTest {
         () -> {
           context.expectBlockProperty(ALARM, AlarmBlock.POWERED, true);
           expectStatus(context, ALARM, DeviceStatus.RUNNING);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -158,21 +164,29 @@ public class ElectronicsGameTest implements FabricGameTest {
     return cell;
   }
 
-  private static void say(TestContext context, ConnectedTestPlayer player, String line) {
-    IntercomActions.say(
-        player.player(), new IntercomSayPayload(context.getAbsolutePos(at(2, 1)), line));
+  private static void say(TestContext context, ServerPlayerEntity player, String line) {
+    IntercomActions.say(player, new IntercomSayPayload(context.getAbsolutePos(at(2, 1)), line));
   }
 
-  private static String lastLine(ConnectedTestPlayer player) {
-    List<Text> lines = player.intercomLines();
+  private static List<Text> intercomLines(ServerPlayerEntity player) {
+    return ReceivedPackets.chat(player).stream()
+        .filter(
+            line ->
+                line.getContent() instanceof TranslatableTextContent content
+                    && content.getKey().equals("chat.hardwired.intercom"))
+        .toList();
+  }
+
+  private static String lastLine(ServerPlayerEntity player) {
+    List<Text> lines = intercomLines(player);
     return lines.isEmpty() ? "" : lines.get(lines.size() - 1).getString();
   }
 
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void aLineReachesPlayersAndRingsEveryIntercomOnce(TestContext context) {
     RedstoneCellBlockEntity cell = buildIntercoms(context, 10);
-    ConnectedTestPlayer speaker = playerAt(context, 2);
-    ConnectedTestPlayer listener = playerAt(context, 7);
+    ServerPlayerEntity speaker = playerAt(context, 2);
+    ServerPlayerEntity listener = playerAt(context, 7);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -188,9 +202,7 @@ public class ElectronicsGameTest implements FabricGameTest {
         () -> {
           context.expectBlockProperty(at(2, 1), IntercomBlock.ACTIVE, false);
           context.expectBlockProperty(at(7, 1), IntercomBlock.ACTIVE, false);
-          speaker.leave();
-          listener.leave();
-          context.complete();
+          TestPlayers.finish(context, speaker, listener);
         });
   }
 
@@ -198,40 +210,36 @@ public class ElectronicsGameTest implements FabricGameTest {
   public void chatRulesStopALine(TestContext context) {
     TestPower.keepFed(context);
     RedstoneCellBlockEntity cell = buildIntercoms(context, 10);
-    ConnectedTestPlayer hidden = playerAt(context, 2);
-    ConnectedTestPlayer deaf = playerAt(context, 3);
-    ConnectedTestPlayer open = playerAt(context, 4);
-    hidden.setChatVisibility(ChatVisibility.HIDDEN);
-    deaf.setChatVisibility(ChatVisibility.SYSTEM);
+    ServerPlayerEntity hidden = playerAt(context, 2);
+    ServerPlayerEntity deaf = playerAt(context, 3);
+    ServerPlayerEntity open = playerAt(context, 4);
+    ClientActions.setChatVisibility(hidden, ChatVisibility.HIDDEN);
+    ClientActions.setChatVisibility(deaf, ChatVisibility.SYSTEM);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           say(context, hidden, "muted");
-          context.assertTrue(open.intercomLines().isEmpty(), "a hidden player must not send");
+          context.assertTrue(intercomLines(open).isEmpty(), "a hidden player must not send");
           context.assertTrue(cell.charge() == 10, "a refused line must cost nothing");
           say(context, open, "hello");
-          context.assertTrue(deaf.intercomLines().isEmpty(), "chat off must not receive a line");
-          context.assertTrue(open.intercomLines().size() == 1, "the speaker must hear it");
+          context.assertTrue(intercomLines(deaf).isEmpty(), "chat off must not receive a line");
+          context.assertTrue(intercomLines(open).size() == 1, "the speaker must hear it");
           say(context, open, "again");
-          context.assertTrue(
-              open.intercomLines().size() == 1, "a second line must be rate limited");
+          context.assertTrue(intercomLines(open).size() == 1, "a second line must be rate limited");
           say(context, deaf, "   ");
-          hidden.leave();
-          deaf.leave();
-          open.leave();
-          context.complete();
+          TestPlayers.finish(context, hidden, deaf, open);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 60)
   public void anIntercomWithNoChargeSendsNothingAndSaysWhy(TestContext context) {
     buildIntercoms(context, 0);
-    ConnectedTestPlayer player = playerAt(context, 2);
+    ServerPlayerEntity player = playerAt(context, 2);
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           say(context, player, "hello");
-          context.assertTrue(player.intercomLines().isEmpty(), "no charge means no line");
+          context.assertTrue(intercomLines(player).isEmpty(), "no charge means no line");
           expectStatus(context, at(2, 1), DeviceStatus.OUT_OF_FUEL);
           RedstoneCellBlockEntity cell = context.getBlockEntity(CELL);
           cell.fill(5);
@@ -240,8 +248,7 @@ public class ElectronicsGameTest implements FabricGameTest {
         SETTLE_TICKS + BEAT_TICKS,
         () -> {
           expectStatus(context, at(2, 1), DeviceStatus.READY);
-          player.leave();
-          context.complete();
+          TestPlayers.finish(context, player);
         });
   }
 
@@ -260,19 +267,16 @@ public class ElectronicsGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, batchId = RANGE_BATCH, tickLimit = 40)
   public void onlyPlayersInRangeOfAnIntercomHearALine(TestContext context) {
     buildIntercoms(context, 10);
-    ConnectedTestPlayer speaker = ConnectedTestPlayer.joinAt(context, at(2, 2));
-    ConnectedTestPlayer near = ConnectedTestPlayer.joinAt(context, at(7, 2));
-    ConnectedTestPlayer between = ConnectedTestPlayer.joinAt(context, at(4, 6));
+    ServerPlayerEntity speaker = TestPlayers.join(context, at(2, 2));
+    ServerPlayerEntity near = TestPlayers.join(context, at(7, 2));
+    ServerPlayerEntity between = TestPlayers.join(context, at(4, 6));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           say(context, speaker, "hello");
-          context.assertTrue(near.intercomLines().size() == 1, "the far intercom must carry it");
-          context.assertTrue(between.intercomLines().isEmpty(), "out of range must hear nothing");
-          speaker.leave();
-          near.leave();
-          between.leave();
-          context.complete();
+          context.assertTrue(intercomLines(near).size() == 1, "the far intercom must carry it");
+          context.assertTrue(intercomLines(between).isEmpty(), "out of range must hear nothing");
+          TestPlayers.finish(context, speaker, near, between);
         });
   }
 }

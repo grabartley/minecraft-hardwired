@@ -6,12 +6,14 @@ import com.grahambartley.hardwired.lift.LiftCarEntity;
 import com.grahambartley.hardwired.lift.LiftCarWalls;
 import com.grahambartley.hardwired.lift.LiftShaft;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayerSpec;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.MovementType;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
@@ -26,15 +28,14 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
 
 public class LiftGateGameTest implements FabricGameTest {
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aClosedGateOpensForNothingButTheCar(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
-    ConnectedTestPlayer standing = ConnectedTestPlayer.joinAt(context, gate(MIDDLE).west(0));
+    ServerPlayerEntity rider = riderFrom(context, LOW);
+    ServerPlayerEntity standing = TestPlayers.join(context, gate(MIDDLE).west(0));
     context.runAtTick(START_TICK, () -> openAt(context, rider, LOW));
     context.runAtTick(
         START_TICK + 2,
@@ -63,7 +64,7 @@ public class LiftGateGameTest implements FabricGameTest {
         () -> {
           context.assertTrue(isOpen(context, MIDDLE), "the called car opens the gate");
           context.assertFalse(isOpen(context, LOW), "the left floor shut");
-          finish(context, rider, standing);
+          TestPlayers.finish(context, rider, standing);
         });
   }
 
@@ -92,7 +93,7 @@ public class LiftGateGameTest implements FabricGameTest {
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void theDialOnEveryGateFollowsTheCar(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -113,7 +114,7 @@ public class LiftGateGameTest implements FabricGameTest {
         () -> {
           context.assertTrue(dialReading(context, LOW) == 1, "the top floor reads full");
           context.assertEquals(3, dial(context, HIGH).dial().levels().size(), "three floors");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
@@ -123,7 +124,7 @@ public class LiftGateGameTest implements FabricGameTest {
     growToLarge(context);
     placeWideGate(context, LOW);
     placeWideGate(context, HIGH);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -139,7 +140,7 @@ public class LiftGateGameTest implements FabricGameTest {
         () -> {
           context.assertTrue(allOpen(context, HIGH, true), "the top gate opens whole");
           context.assertTrue(dialReading(context, HIGH) == 1, "the wide gate has a needle");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
@@ -189,9 +190,10 @@ public class LiftGateGameTest implements FabricGameTest {
     context.setBlockState(placed.down().west(), Blocks.STONE);
     context.setBlockState(placed.down().east(2), Blocks.STONE);
     BlockPos absolute = context.getAbsolutePos(placed);
-    PlayerEntity player = context.createMockPlayer(GameMode.CREATIVE);
+    ServerPlayerEntity player =
+        TestPlayers.join(context, TestPlayerSpec.at(placed.north()).creative());
     ItemStack stack = new ItemStack(ModBlocks.LARGE_LIFT_FLOOR);
-    player.setStackInHand(Hand.MAIN_HAND, stack);
+    TestPlayerItems.hold(player, stack);
     BlockHitResult hit =
         new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
     ActionResult result =
@@ -211,31 +213,30 @@ public class LiftGateGameTest implements FabricGameTest {
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aWalkerStopsAtTheWallsButPassesTheOpening(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(START_TICK, () -> openAt(context, rider, LOW));
     context.runAtTick(
         START_TICK + 2,
         () -> {
-          ServerPlayerEntity player = rider.player();
-          Vec3d center = player.getPos();
+          Vec3d center = rider.getPos();
           for (Direction wall : List.of(Direction.EAST, Direction.NORTH, Direction.SOUTH)) {
-            player.setPosition(center);
-            player.move(MovementType.SELF, Vec3d.of(wall.getVector()));
+            rider.setPosition(center);
+            rider.move(MovementType.SELF, Vec3d.of(wall.getVector()));
             context.assertTrue(
-                player.getPos().distanceTo(center) < 0.25, wall + " wall let a walker through");
+                rider.getPos().distanceTo(center) < 0.25, wall + " wall let a walker through");
           }
-          player.setPosition(center);
-          player.move(MovementType.SELF, Vec3d.of(Direction.WEST.getVector()));
+          rider.setPosition(center);
+          rider.move(MovementType.SELF, Vec3d.of(Direction.WEST.getVector()));
           context.assertTrue(
-              player.getPos().distanceTo(center) > 0.9, "the open side stopped a walker");
-          finish(context, rider);
+              rider.getPos().distanceTo(center) > 0.9, "the open side stopped a walker");
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aParkedCarTurnsBackToItsGate(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(START_TICK, () -> openAt(context, rider, LOW));
     context.runAtTick(START_TICK + 2, () -> car(context).faceGate(Direction.NORTH));
     context.runAtTick(
@@ -244,14 +245,14 @@ public class LiftGateGameTest implements FabricGameTest {
           context.assertTrue(
               LiftCarWalls.opening(car(context).quarterTurns()) == Direction.WEST,
               "the opening faces the gate again");
-          finish(context, rider);
+          TestPlayers.finish(context, rider);
         });
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void aRiderCanWalkInAMovingCarButNotOutOfIt(TestContext context) {
     build(context, FULL_CHARGE);
-    ConnectedTestPlayer rider = riderFrom(context, LOW);
+    ServerPlayerEntity rider = riderFrom(context, LOW);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -261,17 +262,16 @@ public class LiftGateGameTest implements FabricGameTest {
     context.runAtTick(
         START_TICK + 34,
         () -> {
-          ServerPlayerEntity player = rider.player();
           LiftCarEntity car = car(context);
           double floor = car.getY() + LiftCarEntity.PLATE;
-          player.setPosition(car.getX(), floor - 0.02, car.getZ());
-          player.move(MovementType.SELF, new Vec3d(0, 0, 0.1));
+          rider.setPosition(car.getX(), floor - 0.02, car.getZ());
+          rider.move(MovementType.SELF, new Vec3d(0, 0, 0.1));
           context.assertTrue(
-              player.getZ() > car.getZ() + 0.09, "a sunk rider can still step: " + player.getPos());
-          player.setPosition(car.getX(), floor, car.getZ());
-          player.move(MovementType.SELF, new Vec3d(-1, 0, 0));
-          context.assertTrue(player.getX() > car.getX() - 0.5, "the gate side is shut mid ride");
-          finish(context, rider);
+              rider.getZ() > car.getZ() + 0.09, "a sunk rider can still step: " + rider.getPos());
+          rider.setPosition(car.getX(), floor, car.getZ());
+          rider.move(MovementType.SELF, new Vec3d(-1, 0, 0));
+          context.assertTrue(rider.getX() > car.getX() - 0.5, "the gate side is shut mid ride");
+          TestPlayers.finish(context, rider);
         });
   }
 }

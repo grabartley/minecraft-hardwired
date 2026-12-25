@@ -32,6 +32,8 @@ dependencies {
 	modImplementation "com.grahambartley.shared:controls:${project.shared_version}"
 	include "com.grahambartley.shared:controls:${project.shared_version}"
 
+	modGametestImplementation "com.grahambartley.shared:gametest:${project.shared_version}"
+
 	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
 

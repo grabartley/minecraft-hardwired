@@ -13,7 +13,6 @@ import static com.grahambartley.hardwired.gametest.PhoneStage.at;
 import static com.grahambartley.hardwired.gametest.PhoneStage.buildNetwork;
 import static com.grahambartley.hardwired.gametest.PhoneStage.dial;
 import static com.grahambartley.hardwired.gametest.PhoneStage.expectStatus;
-import static com.grahambartley.hardwired.gametest.PhoneStage.leaveAll;
 import static com.grahambartley.hardwired.gametest.PhoneStage.numberOf;
 import static com.grahambartley.hardwired.gametest.PhoneStage.pickUp;
 import static com.grahambartley.hardwired.gametest.PhoneStage.placeExchange;
@@ -27,6 +26,7 @@ import com.grahambartley.hardwired.device.PhoneDevice;
 import com.grahambartley.hardwired.network.CallVoicePayload;
 import com.grahambartley.hardwired.network.ExchangeSharePayload;
 import com.grahambartley.hardwired.network.PhoneActionPayload;
+import com.grahambartley.hardwired.network.PhoneSaidPayload;
 import com.grahambartley.hardwired.phone.CallVoice;
 import com.grahambartley.hardwired.phone.ExchangeActions;
 import com.grahambartley.hardwired.phone.LineStatus;
@@ -42,10 +42,14 @@ import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireNetwork;
+import com.grahambartley.shared.gametest.ReceivedPackets;
+import com.grahambartley.shared.gametest.TestAdvancements;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.AfterBatch;
 import net.minecraft.test.BeforeBatch;
@@ -115,8 +119,8 @@ public class TelephoneGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 120)
   public void aDialledPhoneRingsAndAnsweringConnectsBothSides(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -135,43 +139,47 @@ public class TelephoneGameTest implements FabricGameTest {
           expectStatus(context, answerer, LineStatus.CONNECTED);
           context.expectBlockProperty(SECOND, PhoneDevice.RINGING, false);
           context.expectBlockProperty(SECOND, PhoneDevice.LIFTED, true);
-          context.assertTrue(caller.hasEarned(NUMBER_PLEASE), "the caller must earn the call");
-          leaveAll(caller, answerer);
-          context.complete();
+          context.assertTrue(
+              TestAdvancements.hasEarned(caller, NUMBER_PLEASE), "the caller must earn the call");
+          TestPlayers.finish(context, caller, answerer);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void aTypedLineReachesOnlyThePlayersOnTheCall(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
-    ConnectedTestPlayer bystander = ConnectedTestPlayer.joinAt(context, at(7, 4));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
+    ServerPlayerEntity bystander = TestPlayers.join(context, at(7, 4));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           pickUp(context, caller, FIRST);
           dial(context, caller, FIRST, numberOf(context, SECOND));
           pickUp(context, answerer, SECOND);
-          PhoneActions.act(
-              caller.player(), PhoneActionPayload.say(context.getAbsolutePos(FIRST), "hello"));
+          PhoneActions.act(caller, PhoneActionPayload.say(context.getAbsolutePos(FIRST), "hello"));
         });
     context.waitAndRun(
         SETTLE_TICKS + 2L,
         () -> {
-          context.assertTrue(caller.phoneLines().size() == 1, "the speaker must hear the line");
-          context.assertTrue(answerer.phoneLines().size() == 1, "the far side must hear it");
-          context.assertTrue(bystander.phoneLines().isEmpty(), "a bystander must hear nothing");
-          leaveAll(caller, answerer, bystander);
-          context.complete();
+          context.assertTrue(
+              ReceivedPackets.payloads(caller, PhoneSaidPayload.class).size() == 1,
+              "the speaker must hear the line");
+          context.assertTrue(
+              ReceivedPackets.payloads(answerer, PhoneSaidPayload.class).size() == 1,
+              "the far side must hear it");
+          context.assertTrue(
+              ReceivedPackets.payloads(bystander, PhoneSaidPayload.class).isEmpty(),
+              "a bystander must hear nothing");
+          TestPlayers.finish(context, caller, answerer, bystander);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void anUnknownNumberAndABusyLineSaySo(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer other = ConnectedTestPlayer.joinAt(context, at(6, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity other = TestPlayers.join(context, at(6, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -185,36 +193,33 @@ public class TelephoneGameTest implements FabricGameTest {
         () -> {
           dial(context, caller, FIRST, numberOf(context, SECOND));
           expectStatus(context, caller, LineStatus.BUSY);
-          leaveAll(caller, other);
-          context.complete();
+          TestPlayers.finish(context, caller, other);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void hangingUpEndsTheCallForTheOtherSide(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
           pickUp(context, caller, FIRST);
           dial(context, caller, FIRST, numberOf(context, SECOND));
           pickUp(context, answerer, SECOND);
-          PhoneActions.act(
-              caller.player(), PhoneActionPayload.hangUp(context.getAbsolutePos(FIRST)));
+          PhoneActions.act(caller, PhoneActionPayload.hangUp(context.getAbsolutePos(FIRST)));
           expectStatus(context, answerer, LineStatus.HUNG_UP);
           context.expectBlockProperty(FIRST, PhoneDevice.LIFTED, false);
-          leaveAll(caller, answerer);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void aDarkGridEndsALiveCall(TestContext context) {
     RedstoneCellBlockEntity cell = buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -230,22 +235,21 @@ public class TelephoneGameTest implements FabricGameTest {
           context.assertTrue(
               Switchboard.of(context.getWorld()).callOf(first).isEmpty(),
               "a dark grid must end the call");
-          leaveAll(caller, answerer);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 140)
   public void aSharedNumberRingsBothPhonesAndASecondPhoneJoins(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
-    ConnectedTestPlayer joiner = ConnectedTestPlayer.joinAt(context, at(7, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
+    ServerPlayerEntity joiner = TestPlayers.join(context, at(7, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () ->
             ExchangeActions.share(
-                answerer.player(),
+                answerer,
                 new ExchangeSharePayload(
                     context.getAbsolutePos(EXCHANGE),
                     List.of(context.getAbsolutePos(SECOND), context.getAbsolutePos(THIRD)),
@@ -267,7 +271,8 @@ public class TelephoneGameTest implements FabricGameTest {
           pickUp(context, answerer, SECOND);
           pickUp(context, joiner, THIRD);
           expectStatus(context, joiner, LineStatus.CONNECTED);
-          context.assertTrue(joiner.hasEarned(PARTY_LINE), "joining must earn Party Line");
+          context.assertTrue(
+              TestAdvancements.hasEarned(joiner, PARTY_LINE), "joining must earn Party Line");
           context.assertTrue(
               Switchboard.of(context.getWorld())
                       .callOf(abs(context, FIRST))
@@ -276,15 +281,14 @@ public class TelephoneGameTest implements FabricGameTest {
                       .size()
                   == 3,
               "three phones must be on the call");
-          leaveAll(caller, answerer, joiner);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer, joiner);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void aRingingPhoneThatIsTakenAwayEndsTheCall(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -299,15 +303,14 @@ public class TelephoneGameTest implements FabricGameTest {
               Switchboard.of(context.getWorld()).callOf(abs(context, FIRST)).isEmpty(),
               "a call with nothing left to ring must end");
           expectStatus(context, caller, LineStatus.LINE_DEAD);
-          leaveAll(caller);
-          context.complete();
+          TestPlayers.finish(context, caller);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void breakingALiftedPhoneTellsItsUserTheLineWentDead(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer user = ConnectedTestPlayer.joinAt(context, at(2, 3));
+    ServerPlayerEntity user = TestPlayers.join(context, at(2, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -317,16 +320,15 @@ public class TelephoneGameTest implements FabricGameTest {
           context.assertFalse(
               Switchboard.of(context.getWorld()).isLifted(abs(context, FIRST)),
               "a broken phone must not stay lifted");
-          leaveAll(user);
-          context.complete();
+          TestPlayers.finish(context, user);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void breakingAPhoneOnACallTellsBothSidesTheLineWentDead(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -340,22 +342,21 @@ public class TelephoneGameTest implements FabricGameTest {
           context.assertTrue(
               Switchboard.of(context.getWorld()).callOf(abs(context, FIRST)).isEmpty(),
               "breaking one side must end a two-way call");
-          leaveAll(caller, answerer);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 140)
   public void aSealedLineKeepsItsNumbersAndRefusesASecondPhone(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
-    ConnectedTestPlayer joiner = ConnectedTestPlayer.joinAt(context, at(7, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
+    ServerPlayerEntity joiner = TestPlayers.join(context, at(7, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () ->
             ExchangeActions.share(
-                answerer.player(),
+                answerer,
                 new ExchangeSharePayload(
                     context.getAbsolutePos(EXCHANGE),
                     List.of(context.getAbsolutePos(SECOND), context.getAbsolutePos(THIRD)),
@@ -388,17 +389,16 @@ public class TelephoneGameTest implements FabricGameTest {
                       .size()
                   == 2,
               "a sealed line must not take a second phone");
-          leaveAll(caller, answerer, joiner);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer, joiner);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100)
   public void aVoiceReachesOnlyTheOtherPlayersOnTheCall(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
-    ConnectedTestPlayer bystander = ConnectedTestPlayer.joinAt(context, at(7, 4));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
+    ServerPlayerEntity bystander = TestPlayers.join(context, at(7, 4));
     byte[] frame = new byte[AdpcmCodec.frameBytes(VoiceFormat.FRAME_SAMPLES)];
     context.waitAndRun(
         SETTLE_TICKS,
@@ -408,30 +408,29 @@ public class TelephoneGameTest implements FabricGameTest {
           pickUp(context, answerer, SECOND);
           List<UUID> heard =
               CallVoice.audience(
-                  caller.player(), new CallVoicePayload(context.getAbsolutePos(FIRST), frame));
+                  caller, new CallVoicePayload(context.getAbsolutePos(FIRST), frame));
           context.assertTrue(
-              heard.equals(List.of(answerer.id())), "only the far side must hear, got " + heard);
+              heard.equals(List.of(answerer.getUuid())),
+              "only the far side must hear, got " + heard);
           context.assertTrue(
               CallVoice.audience(
-                      bystander.player(),
-                      new CallVoicePayload(context.getAbsolutePos(THIRD), frame))
+                      bystander, new CallVoicePayload(context.getAbsolutePos(THIRD), frame))
                   .isEmpty(),
               "a bystander must not be heard");
           context.assertTrue(
               CallVoice.audience(
-                      answerer.player(), new CallVoicePayload(context.getAbsolutePos(FIRST), frame))
+                      answerer, new CallVoicePayload(context.getAbsolutePos(FIRST), frame))
                   .isEmpty(),
               "nobody may speak through another player's phone");
-          leaveAll(caller, answerer, bystander);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer, bystander);
         });
   }
 
   @GameTest(templateName = BENCH, tickLimit = 100, batchId = VOICE_OFF_BATCH)
   public void turningVoiceCallsOffDropsEveryFrame(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer answerer = ConnectedTestPlayer.joinAt(context, at(6, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity answerer = TestPlayers.join(context, at(6, 3));
     byte[] frame = new byte[AdpcmCodec.frameBytes(VoiceFormat.FRAME_SAMPLES)];
     context.waitAndRun(
         SETTLE_TICKS,
@@ -440,15 +439,13 @@ public class TelephoneGameTest implements FabricGameTest {
           dial(context, caller, FIRST, numberOf(context, SECOND));
           pickUp(context, answerer, SECOND);
           context.assertTrue(
-              CallVoice.audience(
-                      caller.player(), new CallVoicePayload(context.getAbsolutePos(FIRST), frame))
+              CallVoice.audience(caller, new CallVoicePayload(context.getAbsolutePos(FIRST), frame))
                   .isEmpty(),
               "voice off must drop the frame");
           context.assertTrue(
               Switchboard.of(context.getWorld()).callOf(abs(context, FIRST)).isPresent(),
               "voice off must leave the call up");
-          leaveAll(caller, answerer);
-          context.complete();
+          TestPlayers.finish(context, caller, answerer);
         });
   }
 
@@ -466,8 +463,8 @@ public class TelephoneGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void twoPlayersDiallingOneNumberInOneTickGiveOneCall(TestContext context) {
     buildNetwork(context);
-    ConnectedTestPlayer first = ConnectedTestPlayer.joinAt(context, at(2, 3));
-    ConnectedTestPlayer second = ConnectedTestPlayer.joinAt(context, at(7, 3));
+    ServerPlayerEntity first = TestPlayers.join(context, at(2, 3));
+    ServerPlayerEntity second = TestPlayers.join(context, at(7, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -478,8 +475,7 @@ public class TelephoneGameTest implements FabricGameTest {
           dial(context, second, THIRD, target);
           expectStatus(context, first, LineStatus.RINGING_OUT);
           expectStatus(context, second, LineStatus.BUSY);
-          leaveAll(first, second);
-          context.complete();
+          TestPlayers.finish(context, first, second);
         });
   }
 
@@ -535,7 +531,7 @@ public class TelephoneGameTest implements FabricGameTest {
   public void aRingingPhoneRingsABellBoxThatTurnsItsNetworkOn(TestContext context) {
     buildNetwork(context);
     placeBellBox(context, false);
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -550,8 +546,7 @@ public class TelephoneGameTest implements FabricGameTest {
         SETTLE_TICKS + 8L,
         () -> {
           expectBell(context, false);
-          leaveAll(caller);
-          context.complete();
+          TestPlayers.finish(context, caller);
         });
   }
 
@@ -584,7 +579,7 @@ public class TelephoneGameTest implements FabricGameTest {
     context.setBlockState(bell.south(), Blocks.STONE);
     context.setBlockState(
         bell, ModBlocks.BELL_BOX.getDefaultState().with(BellBoxBlock.FACING, Direction.NORTH));
-    ConnectedTestPlayer caller = ConnectedTestPlayer.joinAt(context, at(2, 3));
+    ServerPlayerEntity caller = TestPlayers.join(context, at(2, 3));
     context.waitAndRun(
         SETTLE_TICKS,
         () -> {
@@ -596,8 +591,7 @@ public class TelephoneGameTest implements FabricGameTest {
         () -> {
           context.expectBlockProperty(SECOND, PhoneDevice.RINGING, true);
           context.expectBlockProperty(bell, BellBoxBlock.POWERED, false);
-          leaveAll(caller);
-          context.complete();
+          TestPlayers.finish(context, caller);
         });
   }
 }

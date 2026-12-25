@@ -19,6 +19,8 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestPlayerSpec;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -118,13 +120,13 @@ final class LiftGameSupport {
     return fuelled;
   }
 
-  static void useGate(TestContext context, ConnectedTestPlayer player, int level) {
-    LiftActions.use(player.player(), context.getAbsolutePos(gate(level)));
+  static void useGate(TestContext context, ServerPlayerEntity player, int level) {
+    LiftActions.use(player, context.getAbsolutePos(gate(level)));
   }
 
-  static void choose(TestContext context, ConnectedTestPlayer player, int from, int to) {
+  static void choose(TestContext context, ServerPlayerEntity player, int from, int to) {
     LiftActions.choose(
-        player.player(),
+        player,
         new LiftChoosePayload(
             context.getAbsolutePos(gate(from)), context.getAbsolutePos(gate(to)).getY()));
   }
@@ -145,35 +147,27 @@ final class LiftGameSupport {
     return car.run().level() - context.getAbsolutePos(BlockPos.ORIGIN).getY();
   }
 
-  static void expectInCar(TestContext context, ConnectedTestPlayer rider, int level, String name) {
-    ServerPlayerEntity player = rider.player();
+  static void expectInCar(TestContext context, ServerPlayerEntity rider, int level, String name) {
     BlockPos spot = context.getAbsolutePos(inCar(level));
-    context.assertTrue(player.getBlockPos().equals(spot), name + " at " + player.getBlockPos());
+    context.assertTrue(rider.getBlockPos().equals(spot), name + " at " + rider.getBlockPos());
     context.assertTrue(
-        MathHelper.approximatelyEquals(player.getY(), spot.getY()),
-        name + " feet " + player.getY());
-    context.assertFalse(player.isInsideWall(), name + " in a wall");
+        MathHelper.approximatelyEquals(rider.getY(), spot.getY()), name + " feet " + rider.getY());
+    context.assertFalse(rider.isInsideWall(), name + " in a wall");
   }
 
-  static boolean riding(TestContext context, ConnectedTestPlayer rider) {
-    return shaft(context)
-        .car()
-        .filter(car -> car.run().sealed() && car.holds(rider.player()))
-        .isPresent();
+  static boolean riding(TestContext context, ServerPlayerEntity rider) {
+    return shaft(context).car().filter(car -> car.run().sealed() && car.holds(rider)).isPresent();
   }
 
-  static ConnectedTestPlayer riderFrom(TestContext context, int level) {
-    return ConnectedTestPlayer.joinAt(context, inCar(level));
+  static ServerPlayerEntity riderFrom(TestContext context, int level) {
+    return riderAt(context, inCar(level));
   }
 
-  static void finish(TestContext context, ConnectedTestPlayer... players) {
-    for (ConnectedTestPlayer player : players) {
-      player.leave();
-    }
-    context.complete();
+  static ServerPlayerEntity riderAt(TestContext context, BlockPos cell) {
+    return TestPlayers.join(context, TestPlayerSpec.at(cell).withoutPlayerTick());
   }
 
-  static void openAt(TestContext context, ConnectedTestPlayer rider, int level) {
+  static void openAt(TestContext context, ServerPlayerEntity rider, int level) {
     useGate(context, rider, level);
   }
 

@@ -16,7 +16,9 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.ReceivedPackets;
 import java.util.List;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -86,28 +88,21 @@ final class PhoneStage {
         .orElse(PhoneNumbering.NONE);
   }
 
-  static LineStatus lastStatus(ConnectedTestPlayer player) {
-    List<PhoneViewPayload> views = player.phoneViews();
+  static LineStatus lastStatus(ServerPlayerEntity player) {
+    List<PhoneViewPayload> views = ReceivedPackets.payloads(player, PhoneViewPayload.class);
     return views.isEmpty() ? null : LineStatus.byIndex(views.getLast().status());
   }
 
-  static void expectStatus(TestContext context, ConnectedTestPlayer player, LineStatus expected) {
+  static void expectStatus(TestContext context, ServerPlayerEntity player, LineStatus expected) {
     LineStatus actual = lastStatus(player);
     context.assertTrue(actual == expected, "expected " + expected + " but saw " + actual);
   }
 
-  static void pickUp(TestContext context, ConnectedTestPlayer player, BlockPos phone) {
-    PhoneActions.use(player.player(), context.getAbsolutePos(phone));
+  static void pickUp(TestContext context, ServerPlayerEntity player, BlockPos phone) {
+    PhoneActions.use(player, context.getAbsolutePos(phone));
   }
 
-  static void dial(TestContext context, ConnectedTestPlayer player, BlockPos phone, int number) {
-    PhoneActions.act(
-        player.player(), PhoneActionPayload.dial(context.getAbsolutePos(phone), number));
-  }
-
-  static void leaveAll(ConnectedTestPlayer... players) {
-    for (ConnectedTestPlayer player : players) {
-      player.leave();
-    }
+  static void dial(TestContext context, ServerPlayerEntity player, BlockPos phone, int number) {
+    PhoneActions.act(player, PhoneActionPayload.dial(context.getAbsolutePos(phone), number));
   }
 }

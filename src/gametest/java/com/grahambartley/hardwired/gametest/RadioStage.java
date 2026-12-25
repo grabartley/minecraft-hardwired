@@ -22,12 +22,16 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.ClientActions;
+import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LightningRodBlock;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -142,29 +146,29 @@ final class RadioStage {
     return context.getBlockEntity(SPEAKER);
   }
 
-  static ConnectedTestPlayer playerAt(TestContext context, int x) {
-    return ConnectedTestPlayer.joinAt(context, at(x, 3));
+  static ServerPlayerEntity playerAt(TestContext context, int x) {
+    return TestPlayers.join(context, at(x, 3));
   }
 
   static void act(
-      TestContext context, ConnectedTestPlayer player, BlockPos panel, DeskAction action) {
+      TestContext context, ServerPlayerEntity player, BlockPos panel, DeskAction action) {
     DeskActions.act(
-        player.player(),
+        player,
         new DeskActionPayload(context.getAbsolutePos(panel), action.ordinal(), Frequency.DEFAULT));
   }
 
   static void setRadio(
-      TestContext context, ConnectedTestPlayer player, boolean on, int frequency, int volume) {
+      TestContext context, ServerPlayerEntity player, boolean on, int frequency, int volume) {
     RadioActions.set(
-        player.player(), new RadioSetPayload(context.getAbsolutePos(RADIO), on, frequency, volume));
+        player, new RadioSetPayload(context.getAbsolutePos(RADIO), on, frequency, volume));
   }
 
-  static void insertDisc(TestContext context, ConnectedTestPlayer player) {
-    player.hold(new ItemStack(Items.MUSIC_DISC_13), ItemStack.EMPTY);
-    player.useOn(new WireFace(context.getAbsolutePos(DESK), Direction.UP));
+  static void insertDisc(TestContext context, ServerPlayerEntity player) {
+    TestPlayerItems.hold(player, new ItemStack(Items.MUSIC_DISC_13), ItemStack.EMPTY);
+    ClientActions.useOn(context, player, DESK, Direction.UP);
   }
 
-  static void goOnAirWithSong(TestContext context, ConnectedTestPlayer player) {
+  static void goOnAirWithSong(TestContext context, ServerPlayerEntity player) {
     insertDisc(context, player);
     act(context, player, PANEL, DeskAction.TOGGLE_AIR);
     act(context, player, PANEL, DeskAction.PLAY);
@@ -192,7 +196,7 @@ final class RadioStage {
         .sum();
   }
 
-  static int discsHeld(ConnectedTestPlayer player) {
-    return player.player().getInventory().count(Items.MUSIC_DISC_13);
+  static int discsHeld(ServerPlayerEntity player) {
+    return player.getInventory().count(Items.MUSIC_DISC_13);
   }
 }
