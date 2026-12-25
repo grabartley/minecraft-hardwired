@@ -731,7 +731,7 @@ There is no singleplayer mode in this mod. A single-player world is an integrate
 |---|---|
 | COMPAT-1 | Minecraft 1.21.1, Java 21, Fabric Loader 0.20.1 or later, Fabric API 0.116.19+1.21.1 or later |
 | COMPAT-2 | Mod Menu, JEI and EMI are optional. Without them, the mod works fully. Every recipe is a plain crafting recipe, so JEI and EMI show them with no code in the mod |
-| COMPAT-3 | Hardwired needs no other mod in the family. With More Doors, wire opens its doors like any other. With Total Storage, wire powers its terminals |
+| COMPAT-3 | Hardwired needs no other mod in the family. With More Doors, wire opens its doors like any other. With Total Storage, wire powers its terminals. The Talk key works only in the Broadcast Desk and telephone screens, so another mod can use the same key anywhere else |
 | COMPAT-4 | Vanilla redstone behaves as it does without the mod |
 | COMPAT-5 | Costs, sensors and loot can be changed by data packs. A data pack sets what a Motion Sensor ignores with the `hardwired:motion_sensor_ignores` entity tag, which holds armor stands by default. A Dusk Sensor follows the time of day and has nothing to change |
 | COMPAT-6 | Shipped languages: English, German, Spanish, French, Brazilian Portuguese, Russian and Simplified Chinese |
