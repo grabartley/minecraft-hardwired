@@ -54,7 +54,7 @@ public final class ExchangeBlock extends HorizontalFacingBlock
   }
 
   public static BlockPos anchorOf(BlockPos pos, BlockState state) {
-    return ExchangeLayout.anchorOf(state.get(PART), state.get(FACING), pos);
+    return ExchangePart.anchorOf(state.get(PART), state.get(FACING), pos);
   }
 
   @Override
@@ -88,7 +88,7 @@ public final class ExchangeBlock extends HorizontalFacingBlock
     for (ExchangePart part : ExchangePart.values()) {
       if (part != ExchangePart.LOWER_LEFT) {
         world.setBlockState(
-            ExchangeLayout.cell(part, facing, pos), state.with(PART, part), Block.NOTIFY_ALL);
+            ExchangePart.cell(part, facing, pos), state.with(PART, part), Block.NOTIFY_ALL);
       }
     }
     PhoneLifecycle.placed(world, pos, placer, stack);
@@ -141,7 +141,7 @@ public final class ExchangeBlock extends HorizontalFacingBlock
 
   @Override
   public List<BlockPos> cells(BlockPos pos, BlockState state) {
-    return ExchangeLayout.cells(state.get(FACING), anchorOf(pos, state));
+    return ExchangePart.cells(state.get(FACING), anchorOf(pos, state));
   }
 
   @Override

@@ -16,10 +16,8 @@ import com.grahambartley.hardwired.light.Glow;
 import com.grahambartley.hardwired.network.JunctionSetPayload;
 import com.grahambartley.hardwired.network.PanelActionPayload;
 import com.grahambartley.hardwired.network.ServerConfigPayloads.EditServerConfigC2SPayload;
-import com.grahambartley.hardwired.network.handler.ServerConfigNetworkHandler;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModComponents;
-import com.grahambartley.hardwired.server.ServerConfigEditPermission;
 import com.grahambartley.hardwired.server.ServerConfigService;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.LampLook;
@@ -395,7 +393,7 @@ public class DeviceGameTest implements FabricGameTest {
   public void onlyOperatorsEditSettings(TestContext context) {
     ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
     context.assertTrue(
-        ServerConfigEditPermission.canEdit(player, context.getWorld().getServer())
+        ServerConfigService.canEdit(player, context.getWorld().getServer())
             == player.hasPermissionLevel(2),
         "edit rights follow operator level on a dedicated server");
     context.complete();
@@ -448,7 +446,7 @@ public class DeviceGameTest implements FabricGameTest {
     int syncsBefore = operator.configSyncs();
     HardwiredConfig refused =
         before.withRadio(before.radio().withTowerMinMasts(before.radio().towerMaxMasts() + 1));
-    ServerConfigNetworkHandler.handleEditServerConfig(
+    ServerConfigService.edit(
         new EditServerConfigC2SPayload(refused),
         new ServerPlayNetworking.Context() {
           @Override

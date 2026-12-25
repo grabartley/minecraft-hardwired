@@ -9,6 +9,7 @@ import com.grahambartley.hardwired.wire.WireSpan;
 import com.grahambartley.hardwired.wire.WireViewer;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,6 +23,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
 public final class PoleLines {
+
+  record Moves(List<WireSpan> moved, List<WireSpan> dropped) {}
 
   private final ServerWorld world;
   private final WireEngine engine;
@@ -54,7 +57,7 @@ public final class PoleLines {
         engine.clearPoleColumn(block);
       }
     }
-    SpanMoves.Plan plan = SpanMoves.plan(engine.spansAt(top), touchingLower, lower, top);
+    Moves plan = planMoves(engine.spansAt(top), touchingLower, lower, top);
     touchingLower.forEach(engine::removeSpan);
     plan.moved().forEach(engine::addSpan);
     plan.dropped().forEach(span -> drop(span, top));
@@ -145,5 +148,32 @@ public final class PoleLines {
         y ->
             (includingPos && y == pos.getY())
                 || TelephonePoleBlock.isPole(world.getBlockState(pos.withY(y))));
+  }
+
+  static Moves planMoves(
+      Collection<WireSpan> atTop,
+      Collection<WireSpan> touchingLower,
+      Set<BlockPos> lower,
+      BlockPos top) {
+    List<WireSpan> kept = new ArrayList<>(atTop);
+    List<WireSpan> moved = new ArrayList<>();
+    List<WireSpan> dropped = new ArrayList<>();
+    for (WireSpan span : touchingLower) {
+      BlockPos from = lower.contains(span.from()) ? top : span.from();
+      BlockPos to = lower.contains(span.to()) ? top : span.to();
+      WireSpan next =
+          new WireSpan(from, to, span.color(), span.owner(), span.wire(), span.age(), span.waxed());
+      boolean fits =
+          !from.equals(to)
+              && kept.stream().noneMatch(next::sameRun)
+              && SpanRules.hasRoom((int) kept.stream().filter(s -> s.endsAt(top)).count());
+      if (fits) {
+        kept.add(next);
+        moved.add(next);
+      } else {
+        dropped.add(span);
+      }
+    }
+    return new Moves(List.copyOf(moved), List.copyOf(dropped));
   }
 }

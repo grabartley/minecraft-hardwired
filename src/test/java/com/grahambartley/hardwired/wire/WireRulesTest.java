@@ -6,31 +6,25 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.device.WireDevice;
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class WireRulesTest {
 
   private static final BlockPos POS = new BlockPos(1, 2, 3);
   private static final float STONE_HARDNESS = 1.5F;
-
-  @BeforeAll
-  static void bootstrap() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
-  }
 
   private static BlockState plainState(boolean tagged) {
     BlockState state = mock(BlockState.class);

@@ -3,7 +3,7 @@ package com.grahambartley.hardwired.radio;
 import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.BroadcastDeskBlock;
 import com.grahambartley.hardwired.block.BroadcastDeskBlockEntity;
-import com.grahambartley.hardwired.block.DeskLayout;
+import com.grahambartley.hardwired.block.DeskPart;
 import com.grahambartley.hardwired.device.ActionRate;
 import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.device.DeviceStatus;
@@ -41,7 +41,7 @@ public final class DeskActions {
     }
     WireViewer viewer = WireViewer.of(player);
     boolean mayWork =
-        DeskLayout.cells(state.get(BroadcastDeskBlock.FACING), panel).stream()
+        DeskPart.cells(state.get(BroadcastDeskBlock.FACING), panel).stream()
             .flatMap(cell -> WireEngine.of(world).grid().networksTouching(cell).stream())
             .allMatch(viewer::canSee);
     if (!mayWork) {

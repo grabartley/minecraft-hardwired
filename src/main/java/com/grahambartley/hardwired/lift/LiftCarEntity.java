@@ -44,6 +44,7 @@ public final class LiftCarEntity extends Entity {
       DataTracker.registerData(LiftCarEntity.class, TrackedDataHandlerRegistry.INTEGER);
   private static final TrackedData<Boolean> SEALED =
       DataTracker.registerData(LiftCarEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+  private static final int WHOLE_TURN = 4;
 
   private boolean retired;
   private final LiftRun run = new LiftRun();
@@ -70,7 +71,7 @@ public final class LiftCarEntity extends Entity {
   }
 
   public void faceGate(Direction gateFacing) {
-    dataTracker.set(QUARTER_TURNS, LiftCarTurn.quarterTurns(gateFacing));
+    dataTracker.set(QUARTER_TURNS, turnsAwayFrom(gateFacing));
   }
 
   public LiftRun run() {
@@ -277,5 +278,9 @@ public final class LiftCarEntity extends Entity {
 
   private boolean sealedWithHead() {
     return head != null && run.sealed();
+  }
+
+  static int turnsAwayFrom(Direction gateFacing) {
+    return (WHOLE_TURN - gateFacing.getHorizontal()) % WHOLE_TURN;
   }
 }

@@ -3,7 +3,6 @@ package com.grahambartley.hardwired.device;
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.CircuitBoardBlockEntity;
-import com.grahambartley.hardwired.circuit.Cost;
 import com.grahambartley.hardwired.circuit.Design;
 import com.grahambartley.hardwired.circuit.DesignText;
 import com.grahambartley.hardwired.circuit.Refusal;
@@ -116,7 +115,7 @@ public final class CircuitActions {
       refuse(player, pos, refusal.get(), 0);
       return;
     }
-    int redstone = Cost.redstone(design.parts().size(), settings.partsPerRedstone());
+    int redstone = settings.redstoneFor(design.parts().size());
     if (!player.isCreative() && !pay(player, pos, redstone)) {
       return;
     }

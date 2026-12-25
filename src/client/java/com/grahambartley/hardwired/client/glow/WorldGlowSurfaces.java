@@ -2,6 +2,7 @@ package com.grahambartley.hardwired.client.glow;
 
 import java.util.List;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
@@ -11,7 +12,7 @@ import net.minecraft.world.EmptyBlockView;
 import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.light.ChunkLightProvider;
 
-final class WorldGlowSurfaces implements GlowSurfaces {
+final class WorldGlowSurfaces implements GlowMesh.Surfaces {
 
   private static final float NOW = 1F;
 
@@ -47,7 +48,7 @@ final class WorldGlowSurfaces implements GlowSurfaces {
   @Override
   public List<Box> partBoxes(BlockPos pos) {
     BlockState state = world.getBlockState(pos);
-    if (!PartShapes.isPlainModel(state.getRenderType(), state.hasBlockEntity())
+    if (!isPlainModel(state.getRenderType(), state.hasBlockEntity())
         || state.getCollisionShape(EmptyBlockView.INSTANCE, pos).isEmpty()) {
       return List.of();
     }
@@ -62,5 +63,9 @@ final class WorldGlowSurfaces implements GlowSurfaces {
   @Override
   public float daylight(BlockPos pos) {
     return GlowColor.daylight(world.getLightLevel(LightType.SKY, pos), skyBrightness);
+  }
+
+  static boolean isPlainModel(BlockRenderType renderType, boolean hasBlockEntity) {
+    return renderType == BlockRenderType.MODEL && !hasBlockEntity;
   }
 }

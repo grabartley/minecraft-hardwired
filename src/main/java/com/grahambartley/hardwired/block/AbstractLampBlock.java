@@ -46,6 +46,8 @@ public abstract class AbstractLampBlock extends Block
   public static final IntProperty AGE = CopperCare.AGE;
   public static final BooleanProperty WAXED = CopperCare.WAXED;
   public static final int MAX_AGE = CopperCare.MAX_AGE;
+  private static final int DIM_DIVISOR = 4;
+  private static final int MIN_TICKS_BETWEEN_CHANGES = 7;
 
   protected AbstractLampBlock(Settings settings) {
     super(settings);
@@ -111,7 +113,7 @@ public abstract class AbstractLampBlock extends Block
     if (!(world.getBlockEntity(lampPos) instanceof LampBlockEntity lamp)) {
       return;
     }
-    long wait = LampRateLimiter.ticksUntilAllowed(lamp.lastChangeTick(), world.getTime());
+    long wait = ticksUntilAllowed(lamp.lastChangeTick(), world.getTime());
     if (wait > 0) {
       world.scheduleBlockTick(pos, this, (int) wait);
       return;
@@ -126,7 +128,7 @@ public abstract class AbstractLampBlock extends Block
     boolean changed = lamp.setLook(color, brightness);
     int wanted = parts.stream().anyMatch(engine::isLive) ? brightness : 0;
     boolean darkened = wanted == 0 && parts.stream().anyMatch(engine::isOn);
-    int level = LampFlicker.next(state.get(LEVEL), wanted, darkened);
+    int level = nextLevel(state.get(LEVEL), wanted, darkened);
     if (state.get(LEVEL) != level) {
       update(world, pos, state.with(LEVEL, level).with(LIT, level > 0));
       changed = true;
@@ -137,7 +139,7 @@ public abstract class AbstractLampBlock extends Block
       }
     }
     if (level != wanted) {
-      world.scheduleBlockTick(pos, this, LampRateLimiter.MIN_TICKS_BETWEEN_CHANGES);
+      world.scheduleBlockTick(pos, this, MIN_TICKS_BETWEEN_CHANGES);
     }
     if (changed) {
       lamp.markChanged(world.getTime());
@@ -251,5 +253,14 @@ public abstract class AbstractLampBlock extends Block
       world.playSound(null, pos, SoundEvents.ITEM_DYE_USE, SoundCategory.BLOCKS, 1F, 1F);
     }
     return ItemActionResult.SUCCESS;
+  }
+
+  static int nextLevel(int current, int wanted, boolean darkened) {
+    int dimmed = wanted + (current - wanted) / DIM_DIVISOR;
+    return darkened && wanted == 0 && dimmed > 0 && current > DIM_DIVISOR ? dimmed : wanted;
+  }
+
+  static long ticksUntilAllowed(long lastChangeTick, long now) {
+    return Math.max(0, lastChangeTick + MIN_TICKS_BETWEEN_CHANGES - now);
   }
 }

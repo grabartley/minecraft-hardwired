@@ -209,7 +209,7 @@ public final class BroadcastDeskBlockEntity extends ElectronicBlockEntity {
   }
 
   private void wakeAudience(ServerWorld server, StationRegistry stations) {
-    List.copyOf(stations.audience().tunedTo(pos))
+    List.copyOf(stations.tunedTo(pos))
         .forEach(device -> ElectronicsDriver.pulse(server, device.getPos()));
   }
 

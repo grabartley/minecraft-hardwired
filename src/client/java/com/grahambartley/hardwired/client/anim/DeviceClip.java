@@ -65,8 +65,8 @@ public final class DeviceClip {
     }
     float time = seconds % length;
     return new Pose(
-        DeviceClipAxes.rotation(sample(channels.rotation, time)),
-        DeviceClipAxes.position(sample(channels.position, time)));
+        fromBedrockRotation(sample(channels.rotation, time)),
+        fromBedrockPosition(sample(channels.position, time)));
   }
 
   private static float lastTime(List<Key> keys) {
@@ -148,5 +148,13 @@ public final class DeviceClip {
     } catch (NumberFormatException ex) {
       return 0;
     }
+  }
+
+  static float[] fromBedrockRotation(float[] bedrock) {
+    return new float[] {-bedrock[0], -bedrock[1], bedrock[2]};
+  }
+
+  static float[] fromBedrockPosition(float[] bedrock) {
+    return new float[] {-bedrock[0], bedrock[1], bedrock[2]};
   }
 }

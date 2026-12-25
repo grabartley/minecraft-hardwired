@@ -11,6 +11,8 @@ import com.grahambartley.hardwired.wire.WireNetwork;
 import com.grahambartley.hardwired.wire.WiredWorld;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -46,6 +49,11 @@ public final class Switchboard {
     return ((WiredWorld) world).hardwired$switchboard();
   }
 
+  public static void tickWorld(ServerWorld world) {
+    PhoneDirectory.of(world).tick();
+    of(world).tick();
+  }
+
   public Optional<Call> callOf(long phone) {
     return calls.stream().filter(call -> call.involves(phone)).findFirst();
   }
@@ -68,7 +76,7 @@ public final class Switchboard {
             .map(touch -> touch.pos().asLong())
             .collect(Collectors.toSet());
     PhoneDirectory directory = PhoneDirectory.of(world);
-    return BellRing.ringing(
+    return ringingCall(
         calls,
         touched,
         phone -> directory.entry(phone).map(PhoneEntry::cells).orElse(List.of(phone)),
@@ -77,7 +85,7 @@ public final class Switchboard {
 
   public void crackle(Set<WireNetwork> grid) {
     PowerGrids power = WireEngine.of(world).power();
-    LineStrike.struck(calls, phone -> power.networksAt(BlockPos.fromLong(phone)), grid)
+    callsStruck(calls, phone -> power.networksAt(BlockPos.fromLong(phone)), grid)
         .forEach(line::crackle);
   }
 
@@ -129,7 +137,7 @@ public final class Switchboard {
                 targets.stream().anyMatch(this::isBusy),
                 !answerable.isEmpty(),
                 line.exchangesLive(exchanges),
-                ExchangeLines.free(calls, exchanges, settings().exchangeLines())));
+                linesFree(calls, exchanges, settings().exchangeLines())));
     if (status == LineStatus.RINGING_OUT) {
       lifted.remove(phone);
       calls.add(new Call(phone, player.getUuid(), answerable, exchanges, world.getTime()));
@@ -170,7 +178,7 @@ public final class Switchboard {
     loadedChunks.add(chunk.toLong());
   }
 
-  public void tick() {
+  private void tick() {
     lightExchanges();
     settleLoadedPhones();
     for (Map.Entry<Long, UUID> held : List.copyOf(lifted.entrySet())) {
@@ -214,7 +222,7 @@ public final class Switchboard {
   }
 
   private void lightExchanges() {
-    Map<Long, Integer> lit = ExchangeLines.lampsLit(calls, ExchangeBlock.LAMPS);
+    Map<Long, Integer> lit = countLampsLit(calls, ExchangeBlock.LAMPS);
     Set<Long> exchanges = new HashSet<>(lampsLit.keySet());
     exchanges.addAll(lit.keySet());
     for (long exchange : exchanges) {
@@ -320,5 +328,49 @@ public final class Switchboard {
 
   private static PhoneSettings settings() {
     return Hardwired.SERVER_CONFIG.phone();
+  }
+
+  static Optional<Call> ringingCall(
+      Collection<Call> calls,
+      Set<Long> touched,
+      Function<Long, Collection<Long>> cellsOf,
+      long now) {
+    return calls.stream()
+        .filter(call -> !call.isConnected())
+        .filter(call -> RingCadence.ringing(call.ringingFor(now), call.isPartyLine()))
+        .filter(
+            call ->
+                call.called().stream()
+                    .filter(call::isRinging)
+                    .anyMatch(phone -> cellsOf.apply(phone).stream().anyMatch(touched::contains)))
+        .findFirst();
+  }
+
+  static boolean linesFree(Collection<Call> calls, Set<Long> exchanges, int lines) {
+    return exchanges.stream().allMatch(exchange -> linesInUse(calls, exchange) < lines);
+  }
+
+  static Map<Long, Integer> countLampsLit(Collection<Call> calls, int lamps) {
+    Map<Long, Integer> lit = new HashMap<>();
+    for (Call call : calls) {
+      call.exchanges().forEach(exchange -> lit.merge(exchange, 1, Integer::sum));
+    }
+    lit.replaceAll((exchange, count) -> Math.min(count, lamps));
+    return lit;
+  }
+
+  private static long linesInUse(Collection<Call> calls, long exchange) {
+    return calls.stream().filter(call -> call.exchanges().contains(exchange)).count();
+  }
+
+  static <N> List<Call> callsStruck(
+      Collection<Call> calls, Function<Long, Set<N>> networksOf, Set<N> grid) {
+    return calls.stream()
+        .filter(Call::isConnected)
+        .filter(
+            call ->
+                call.members().keySet().stream()
+                    .anyMatch(phone -> !Collections.disjoint(networksOf.apply(phone), grid)))
+        .toList();
   }
 }

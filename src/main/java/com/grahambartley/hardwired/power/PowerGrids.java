@@ -11,13 +11,17 @@ import com.grahambartley.hardwired.wire.VanillaPower;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireGrid;
 import com.grahambartley.hardwired.wire.WireNetwork;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -91,7 +95,7 @@ public final class PowerGrids {
   }
 
   public Set<WireNetwork> gridOf(Collection<WireNetwork> networks) {
-    return LinkedGroups.reach(networks, this::neighbours);
+    return reach(networks, this::neighbours);
   }
 
   public boolean hasPower(BlockPos pos) {
@@ -116,7 +120,7 @@ public final class PowerGrids {
 
   public void startFrom(BlockPos master) {
     Set<BlockPos> sources = new LinkedHashSet<>();
-    for (WireNetwork network : LinkedGroups.reach(networksAt(master), this::neighbours)) {
+    for (WireNetwork network : reach(networksAt(master), this::neighbours)) {
       network.lastSources().keySet().forEach(source -> sources.add(BlockPos.fromLong(source)));
     }
     Long2LongOpenHashMap scheduled =
@@ -153,15 +157,74 @@ public final class PowerGrids {
 
   private void beat() {
     List<WireNetwork> waiting = new ArrayList<>();
-    for (Set<WireNetwork> group : LinkedGroups.of(grid.networks(), this::neighbours)) {
+    for (Set<WireNetwork> group : groupsOf(grid.networks(), this::neighbours)) {
       if (group.stream().anyMatch(network -> network.gridState().givesPower())) {
-        GridBurn.beat(world, engine, group);
+        burn(group);
       } else if (group.stream().anyMatch(network -> !network.lastSources().isEmpty())) {
         waiting.addAll(group);
       }
     }
     if (!waiting.isEmpty()) {
       recount(waiting);
+    }
+  }
+
+  private void burn(Set<WireNetwork> members) {
+    Long2IntOpenHashMap ratings = GridTally.ratingsOf(members);
+    List<SourceBlockEntity> loaded = new ArrayList<>();
+    List<SourceBlockEntity> running = new ArrayList<>();
+    List<BurnPlan.Source> plan = new ArrayList<>();
+    Long2IntOpenHashMap states = GridTally.sourcesOf(members);
+    int awayFree = 0;
+    int awayFuelled = 0;
+    for (Long2IntMap.Entry entry : ratings.long2IntEntrySet()) {
+      BlockPos pos = BlockPos.fromLong(entry.getLongKey());
+      if (!engine.isLoaded(pos)) {
+        SourceState state = SourceState.byIndex(states.get(entry.getLongKey()));
+        if (state == SourceState.READY_FREE) {
+          awayFree += entry.getIntValue();
+        } else if (state == SourceState.READY) {
+          awayFuelled += entry.getIntValue();
+        }
+      } else if (world.getBlockEntity(pos) instanceof SourceBlockEntity source) {
+        loaded.add(source);
+        if (source.isRunning()) {
+          running.add(source);
+          plan.add(new BurnPlan.Source(source.kind(), entry.getIntValue()));
+        }
+      }
+    }
+    int load = GridTally.total(GridTally.loadsOf(members));
+    BurnPlan spent =
+        BurnPlan.forSecond(
+            plan,
+            new BurnPlan.Away(awayFree, awayFuelled),
+            load,
+            Hardwired.SERVER_CONFIG.power().burn());
+    for (int i = 0; i < running.size(); i++) {
+      if (running.get(i) instanceof ChargeStore store) {
+        store.burn(spent.burnFor(i));
+      }
+    }
+    if (spent.earned() > 0) {
+      share(spent.earned(), loaded, running);
+    }
+  }
+
+  private void share(
+      double earned, List<SourceBlockEntity> loaded, List<SourceBlockEntity> running) {
+    List<ChargeStore> earners = new ArrayList<>();
+    for (SourceBlockEntity source : loaded) {
+      if (source instanceof ChargeStore store
+          && store.acceptsEarnings()
+          && store.charge() < store.capacity()) {
+        earners.add(store);
+      }
+    }
+    if (!earners.isEmpty()) {
+      double share = earned / earners.size();
+      earners.forEach(store -> store.earn(share));
+      PowerEffects.earned(world, running);
     }
   }
 
@@ -180,13 +243,13 @@ public final class PowerGrids {
 
   private void recount(Collection<WireNetwork> starting) {
     Set<WireNetwork> read =
-        LinkedGroups.reach(
+        reach(
             starting,
             network -> {
               readFacts(network);
               return neighbours(network);
             });
-    LinkedGroups.of(read, this::neighbours).forEach(this::settle);
+    groupsOf(read, this::neighbours).forEach(this::settle);
   }
 
   private void readFacts(WireNetwork network) {
@@ -302,5 +365,31 @@ public final class PowerGrids {
         }
       }
     }
+  }
+
+  static <T> Set<T> reach(Collection<T> starts, Function<T, ? extends Iterable<T>> neighbours) {
+    Set<T> found = new LinkedHashSet<>(starts);
+    Deque<T> queue = new ArrayDeque<>(found);
+    while (!queue.isEmpty()) {
+      for (T next : neighbours.apply(queue.poll())) {
+        if (found.add(next)) {
+          queue.add(next);
+        }
+      }
+    }
+    return found;
+  }
+
+  static <T> List<Set<T>> groupsOf(
+      Collection<T> nodes, Function<T, ? extends Iterable<T>> neighbours) {
+    Set<T> left = new LinkedHashSet<>(nodes);
+    List<Set<T>> groups = new ArrayList<>();
+    while (!left.isEmpty()) {
+      Set<T> group = reach(List.of(left.iterator().next()), neighbours);
+      group.retainAll(left);
+      left.removeAll(group);
+      groups.add(group);
+    }
+    return groups;
   }
 }

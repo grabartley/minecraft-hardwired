@@ -63,4 +63,13 @@ class DeviceClipTest {
   void lengthFallsBackToTheLastKey(String json, float length) {
     assertEquals(length, DeviceClip.parse(json).length(), 0.001F);
   }
+
+  @ParameterizedTest(name = "{0},{1},{2}")
+  @CsvSource({"1,2,3", "-4,0,9"})
+  void bedrockAxesAreFlippedToBlockSpace(float x, float y, float z) {
+    assertArrayEquals(
+        new float[] {-x, -y, z}, DeviceClip.fromBedrockRotation(new float[] {x, y, z}), 0F);
+    assertArrayEquals(
+        new float[] {-x, y, z}, DeviceClip.fromBedrockPosition(new float[] {x, y, z}), 0F);
+  }
 }

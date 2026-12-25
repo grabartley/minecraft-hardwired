@@ -7,6 +7,7 @@ import com.grahambartley.hardwired.network.MainPanelActionPayload;
 import com.grahambartley.hardwired.network.MainPanelViewPayload;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireViewer;
+import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -17,9 +18,32 @@ import net.minecraft.util.math.BlockPos;
 
 public final class MainPanelActions {
 
-  private static final PanelRates RATES = new PanelRates();
+  private static final Rates RATES = new Rates();
   private static final float CLICK_VOLUME = 0.4F;
   private static final float CLICK_PITCH = 1.3F;
+
+  static final class Rates {
+    private static final int MIN_TICKS_BETWEEN_OPENS = 5;
+    private static final int MIN_TICKS_BETWEEN_REFRESHES = 10;
+    private static final int MIN_TICKS_BETWEEN_ACTIONS = 2;
+    private final ActionRate opens = new ActionRate(MIN_TICKS_BETWEEN_OPENS);
+    private final ActionRate refreshes = new ActionRate(MIN_TICKS_BETWEEN_REFRESHES);
+    private final ActionRate actions = new ActionRate(MIN_TICKS_BETWEEN_ACTIONS);
+
+    boolean allowOpen(UUID player, long now) {
+      return opens.allow(player, now);
+    }
+
+    boolean allow(UUID player, PanelAction action, long now) {
+      return (action == PanelAction.REFRESH ? refreshes : actions).allow(player, now);
+    }
+
+    void forget(UUID player) {
+      opens.forget(player);
+      refreshes.forget(player);
+      actions.forget(player);
+    }
+  }
 
   private MainPanelActions() {}
 

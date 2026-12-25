@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.gametest;
 
 import com.grahambartley.hardwired.block.ExchangeBlock;
-import com.grahambartley.hardwired.block.ExchangeLayout;
 import com.grahambartley.hardwired.block.ExchangePart;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
 import com.grahambartley.hardwired.block.TelephoneBlock;
@@ -68,7 +67,7 @@ final class PhoneStage {
   static void placeExchange(TestContext context) {
     for (ExchangePart part : ExchangePart.values()) {
       context.setBlockState(
-          ExchangeLayout.cell(part, Direction.SOUTH, EXCHANGE),
+          ExchangePart.cell(part, Direction.SOUTH, EXCHANGE),
           ModBlocks.EXCHANGE
               .getDefaultState()
               .with(ExchangeBlock.FACING, Direction.SOUTH)

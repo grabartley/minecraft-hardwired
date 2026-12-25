@@ -5,6 +5,7 @@ import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireNetwork;
 import com.grahambartley.hardwired.wire.WireViewer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -59,13 +60,29 @@ public final class PanelRoster {
         memoryChanged |= memory.forget(pos);
       }
     }
-    List<PanelRow> ordered = PanelRows.ordered(rows, panel);
-    return new Listing(
-        PanelRows.capped(ordered), unknown, PanelRows.omitted(ordered), memoryChanged);
+    List<PanelRow> ordered = ordered(rows, panel);
+    return new Listing(capped(ordered), unknown, omitted(ordered), memoryChanged);
   }
 
   private static Stream<WireNetwork> networks(
       WireEngine engine, BlockPos panel, WireViewer viewer) {
     return engine.grid().networksTouching(panel).stream().filter(viewer::canSee);
+  }
+
+  static List<PanelRow> ordered(List<PanelRow> rows, BlockPos panel) {
+    return rows.stream()
+        .sorted(
+            Comparator.comparing(PanelRow::kind)
+                .thenComparingDouble(row -> row.pos().getSquaredDistance(panel))
+                .thenComparing(PanelRow::pos))
+        .toList();
+  }
+
+  static List<PanelRow> capped(List<PanelRow> rows) {
+    return rows.subList(0, Math.min(rows.size(), PanelRow.MAX_ROWS));
+  }
+
+  static int omitted(List<PanelRow> rows) {
+    return Math.max(0, rows.size() - PanelRow.MAX_ROWS);
   }
 }

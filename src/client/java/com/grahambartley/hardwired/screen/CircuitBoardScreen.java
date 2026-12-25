@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.screen;
 
 import com.grahambartley.hardwired.block.CircuitBoardBlockEntity;
-import com.grahambartley.hardwired.circuit.Cost;
 import com.grahambartley.hardwired.circuit.Design;
 import com.grahambartley.hardwired.circuit.DesignText;
 import com.grahambartley.hardwired.circuit.Evaluator;
@@ -25,6 +24,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -60,6 +61,38 @@ public final class CircuitBoardScreen extends Screen {
   private ButtonWidget makeButton;
   private ButtonWidget lessButton;
   private ButtonWidget moreButton;
+
+  private static final class PhosphorButton extends ButtonWidget {
+
+    private static final int FONT_HEIGHT = 8;
+    private static final int MARGIN = 2;
+
+    PhosphorButton(int x, int y, int width, int height, Text label, Runnable action) {
+      super(x, y, width, height, label, button -> action.run(), DEFAULT_NARRATION_SUPPLIER);
+    }
+
+    @Override
+    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+      int ink =
+          !active
+              ? PhosphorScreen.GRID_DOT
+              : isSelected() ? PhosphorScreen.BRIGHT : PhosphorScreen.DIM;
+      int right = getX() + width;
+      int bottom = getY() + height;
+      context.fill(getX(), getY(), right, bottom, ink);
+      context.fill(getX() + 1, getY() + 1, right - 1, bottom - 1, PhosphorScreen.GLASS);
+      TextRenderer font = MinecraftClient.getInstance().textRenderer;
+      PanelText.flat(
+          context,
+          font,
+          getMessage(),
+          getX() + MARGIN,
+          right - MARGIN,
+          getY() + (height - FONT_HEIGHT + 1) / 2,
+          active ? PhosphorScreen.BRIGHT : PhosphorScreen.DIM,
+          PanelText.Align.CENTER);
+    }
+  }
 
   public CircuitBoardScreen(BlockPos pos, CircuitBoardBlockEntity board) {
     super(Text.translatable("block.hardwired.circuit_board"));
@@ -387,7 +420,7 @@ public final class CircuitBoardScreen extends Screen {
             "screen.hardwired.circuit.cost",
             design.parts().size(),
             settings.maxParts(),
-            Cost.redstone(design.parts().size(), settings.partsPerRedstone()));
+            settings.redstoneFor(design.parts().size()));
     PanelText.flat(
         context,
         textRenderer,
@@ -411,7 +444,8 @@ public final class CircuitBoardScreen extends Screen {
           pressedPin.output()
               ? layout.sourcePoint(design, pressedPin.node())
               : layout.sinkPoint(design, pressedPin.node(), pressedPin.pin());
-      painter.route(LineRoute.between(from, new Point(mouseX, mouseY), 2), PhosphorScreen.BRIGHT);
+      painter.route(
+          CircuitPainter.pointsBetween(from, new Point(mouseX, mouseY), 2), PhosphorScreen.BRIGHT);
     } else if (armed != null) {
       layout
           .cellAt(mouseX, mouseY)

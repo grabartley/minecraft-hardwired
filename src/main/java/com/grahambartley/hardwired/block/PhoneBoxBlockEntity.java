@@ -7,11 +7,13 @@ import net.minecraft.block.BlockState;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 
 public final class PhoneBoxBlockEntity extends ElectronicBlockEntity implements DialDevice {
 
   private static final String SWUNG_AT = "swung_at";
   private static final String DOOR = "door";
+  private static final int SWING_TICKS = 10;
 
   private long swungAt = Long.MIN_VALUE / 2;
 
@@ -30,7 +32,7 @@ public final class PhoneBoxBlockEntity extends ElectronicBlockEntity implements 
       return 0F;
     }
     boolean open = getCachedState().get(PhoneBoxBlock.OPEN);
-    return DoorSwing.openness(open, world.getTime() - swungAt + tickDelta);
+    return openness(open, world.getTime() - swungAt + tickDelta);
   }
 
   @Override
@@ -60,5 +62,11 @@ public final class PhoneBoxBlockEntity extends ElectronicBlockEntity implements 
     NbtCompound nbt = super.toInitialChunkDataNbt(registries);
     nbt.putLong(SWUNG_AT, swungAt);
     return nbt;
+  }
+
+  static float openness(boolean open, float ticksSinceSwing) {
+    float travelled = MathHelper.clamp(ticksSinceSwing / SWING_TICKS, 0F, 1F);
+    float eased = travelled * travelled * (3F - 2F * travelled);
+    return open ? eased : 1F - eased;
   }
 }
