@@ -382,9 +382,8 @@ public class DeviceGameTest implements FabricGameTest {
   public void wireRefusesAPlayerWhoCannotBuild(TestContext context) {
     ServerPlayerEntity player = playerAt(context, at(3, 3));
     player.getAbilities().allowModifyWorld = false;
-    player.setStackInHand(
-        Hand.MAIN_HAND,
-        com.grahambartley.hardwired.registry.ModItems.wire(Hue.PLAIN).getDefaultStack());
+    TestPlayerItems.hold(
+        player, com.grahambartley.hardwired.registry.ModItems.wire(Hue.PLAIN).getDefaultStack());
     WireFace face = new WireFace(context.getAbsolutePos(new BlockPos(3, FLOOR_Y, 3)), Direction.UP);
     WireLaying.lay(player, List.of(face));
     context.assertFalse(
@@ -394,12 +393,12 @@ public class DeviceGameTest implements FabricGameTest {
 
   @GameTest(templateName = BENCH)
   public void onlyOperatorsEditSettings(TestContext context) {
+    MinecraftServer server = context.getWorld().getServer();
     ServerPlayerEntity player = playerAt(context, at(2, 3));
-    context.assertTrue(
-        ServerConfigService.canEdit(player, context.getWorld().getServer())
-            == player.hasPermissionLevel(2),
-        "edit rights follow operator level on a dedicated server");
-    context.complete();
+    ServerPlayerEntity operator = TestPlayers.join(context, TestPlayerSpec.at(at(3, 3)).operator());
+    context.assertFalse(ServerConfigService.canEdit(player, server), "a player may not edit");
+    context.assertTrue(ServerConfigService.canEdit(operator, server), "an operator may edit");
+    TestPlayers.finish(context, player, operator);
   }
 
   @GameTest(templateName = BENCH)
@@ -420,8 +419,8 @@ public class DeviceGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void theConfigCommandRefusesATowerMinimumAboveTheMaximum(TestContext context) {
     var before = Hardwired.SERVER_CONFIG;
-    ServerPlayerEntity operator = TestPlayers.join(context, new BlockPos(1, 2, 1));
-    TestPlayers.setOperator(operator, true);
+    ServerPlayerEntity operator =
+        TestPlayers.join(context, TestPlayerSpec.at(new BlockPos(1, 2, 1)).operator());
     try {
       int max = before.radio().towerMaxMasts();
       int min = before.radio().towerMinMasts();
@@ -446,8 +445,8 @@ public class DeviceGameTest implements FabricGameTest {
   public void theServerRefusesASettingsScreenEditWithTheTowerMinimumAboveTheMaximum(
       TestContext context) {
     var before = Hardwired.SERVER_CONFIG;
-    ServerPlayerEntity operator = TestPlayers.join(context, new BlockPos(1, 2, 1));
-    TestPlayers.setOperator(operator, true);
+    ServerPlayerEntity operator =
+        TestPlayers.join(context, TestPlayerSpec.at(new BlockPos(1, 2, 1)).operator());
     int syncsBefore = ReceivedPackets.payloads(operator, SyncServerConfigS2CPayload.class).size();
     HardwiredConfig refused =
         before.withRadio(before.radio().withTowerMinMasts(before.radio().towerMaxMasts() + 1));

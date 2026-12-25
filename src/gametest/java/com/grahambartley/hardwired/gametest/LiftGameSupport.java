@@ -160,7 +160,11 @@ final class LiftGameSupport {
   }
 
   static ServerPlayerEntity riderFrom(TestContext context, int level) {
-    return TestPlayers.join(context, TestPlayerSpec.at(inCar(level)).withoutPlayerTick());
+    return riderAt(context, inCar(level));
+  }
+
+  static ServerPlayerEntity riderAt(TestContext context, BlockPos cell) {
+    return TestPlayers.join(context, TestPlayerSpec.at(cell).withoutPlayerTick());
   }
 
   static void openAt(TestContext context, ServerPlayerEntity rider, int level) {

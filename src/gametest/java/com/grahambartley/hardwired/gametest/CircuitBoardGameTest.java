@@ -88,10 +88,6 @@ public class CircuitBoardGameTest implements FabricGameTest {
     return player.getInventory().count(item);
   }
 
-  private static void give(ServerPlayerEntity player, Item item, int count) {
-    player.getInventory().insertStack(new ItemStack(item, count));
-  }
-
   @GameTest(templateName = BENCH)
   public void aBrokenBoardDropsItsDesign(TestContext context) {
     CircuitBoardBlockEntity board = board(context);
@@ -126,8 +122,8 @@ public class CircuitBoardGameTest implements FabricGameTest {
     board(context).setDesign(fiveParts, false);
     Item blank = ModBlocks.BLANK_CIRCUIT_BLOCK.asItem();
     Item made = ModBlocks.CIRCUIT_BLOCK.asItem();
-    give(player, blank, 3);
-    give(player, Items.REDSTONE, 7);
+    TestPlayerItems.give(player, new ItemStack(blank, 3));
+    TestPlayerItems.give(player, new ItemStack(Items.REDSTONE, 7));
     act(context, player, CircuitAction.MAKE, "");
     context.assertTrue(count(player, blank) == 2, "one blank must be spent");
     context.assertTrue(count(player, Items.REDSTONE) == 5, "two redstone must be spent");
@@ -143,14 +139,14 @@ public class CircuitBoardGameTest implements FabricGameTest {
     ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     board(context).setDesign(INVERTER, false);
     Item blank = ModBlocks.BLANK_CIRCUIT_BLOCK.asItem();
-    give(player, Items.REDSTONE, 4);
+    TestPlayerItems.give(player, new ItemStack(Items.REDSTONE, 4));
     act(context, player, CircuitAction.MAKE, "");
     context.assertTrue(
         lastMessage(player).equals(Refusal.NEEDS_BLANK.key()), "the blank is missing");
     context.assertTrue(count(player, Items.REDSTONE) == 4, "nothing must be spent");
     context.assertTrue(count(player, ModBlocks.CIRCUIT_BLOCK.asItem()) == 0, "nothing made");
     player.getInventory().clear();
-    give(player, blank, 1);
+    TestPlayerItems.give(player, new ItemStack(blank, 1));
     context.waitAndRun(
         RATE_GAP,
         () -> {
@@ -167,8 +163,8 @@ public class CircuitBoardGameTest implements FabricGameTest {
     ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     board(context);
     Item blank = ModBlocks.BLANK_CIRCUIT_BLOCK.asItem();
-    give(player, blank, 1);
-    give(player, Items.REDSTONE, 1);
+    TestPlayerItems.give(player, new ItemStack(blank, 1));
+    TestPlayerItems.give(player, new ItemStack(Items.REDSTONE, 1));
     act(context, player, CircuitAction.MAKE, "");
     context.assertTrue(lastMessage(player).equals(Refusal.EMPTY.key()), "an empty board");
     context.assertTrue(count(player, blank) == 1, "nothing must be spent");
@@ -179,8 +175,8 @@ public class CircuitBoardGameTest implements FabricGameTest {
   public void savingMakingAndCopyingEarnTheCircuitBranch(TestContext context) {
     ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     CircuitBoardBlockEntity board = board(context);
-    give(player, ModBlocks.BLANK_CIRCUIT_BLOCK.asItem(), 1);
-    give(player, Items.REDSTONE, 1);
+    TestPlayerItems.give(player, new ItemStack(ModBlocks.BLANK_CIRCUIT_BLOCK.asItem(), 1));
+    TestPlayerItems.give(player, new ItemStack(Items.REDSTONE, 1));
     act(context, player, CircuitAction.SAVE, DesignText.encode(INVERTER));
     context.assertTrue(board.design().equals(INVERTER), "the board must hold the design");
     context.assertTrue(TestAdvancements.hasEarned(player, LOGIC_GATE), "saving earns Logic Gate");
@@ -194,8 +190,8 @@ public class CircuitBoardGameTest implements FabricGameTest {
               TestAdvancements.hasEarned(player, SHARE_THE_LOVE), "a first make is not a copy");
           board.setDesign(LATCH, false);
           TestPlayerItems.hold(player, circuitItem(INVERTER), ItemStack.EMPTY);
-          give(player, ModBlocks.BLANK_CIRCUIT_BLOCK.asItem(), 1);
-          give(player, Items.REDSTONE, 1);
+          TestPlayerItems.give(player, new ItemStack(ModBlocks.BLANK_CIRCUIT_BLOCK.asItem(), 1));
+          TestPlayerItems.give(player, new ItemStack(Items.REDSTONE, 1));
           context.waitAndRun(
               RATE_GAP,
               () -> {

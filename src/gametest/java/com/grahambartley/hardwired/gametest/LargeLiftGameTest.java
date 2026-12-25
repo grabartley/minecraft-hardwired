@@ -14,6 +14,7 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestPlayerItems;
 import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -43,7 +44,7 @@ public class LargeLiftGameTest implements FabricGameTest {
     growToLarge(context);
     BlockPos farCell = LiftCorner.SOUTH_EAST.cell(inCar(LOW));
     ServerPlayerEntity near = riderFrom(context, LOW);
-    ServerPlayerEntity far = TestPlayers.join(context, farCell);
+    ServerPlayerEntity far = riderAt(context, farCell);
     context.runAtTick(
         START_TICK,
         () -> {
@@ -64,6 +65,11 @@ public class LargeLiftGameTest implements FabricGameTest {
         () -> {
           context.assertFalse(riding(context, near), "near rider set down");
           context.assertFalse(riding(context, far), "far rider set down");
+          expectInCar(context, near, HIGH, "near rider");
+          context.assertEquals(
+              context.getAbsolutePos(LiftCorner.SOUTH_EAST.cell(inCar(HIGH))),
+              far.getBlockPos(),
+              "the far rider's cell");
           context.assertTrue(isOpen(context, HIGH), "the gate opens on to the large car");
           TestPlayers.finish(context, near, far);
         });
@@ -174,7 +180,7 @@ public class LargeLiftGameTest implements FabricGameTest {
     ServerPlayerEntity player =
         TestPlayers.join(context, TestPlayerSpec.at(placed.north(2)).creative());
     ItemStack stack = new ItemStack(ModBlocks.LARGE_LIFT);
-    player.setStackInHand(Hand.MAIN_HAND, stack);
+    TestPlayerItems.hold(player, stack);
     BlockHitResult hit =
         new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
     ActionResult result =

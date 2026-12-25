@@ -20,6 +20,7 @@ import com.grahambartley.hardwired.wire.WireOverrides;
 import com.grahambartley.shared.gametest.ClientActions;
 import com.grahambartley.shared.gametest.ReceivedPackets;
 import com.grahambartley.shared.gametest.TestPlayerItems;
+import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.UUID;
@@ -63,7 +64,17 @@ public class WireSealGameTest implements FabricGameTest {
   }
 
   private static List<WireFace> run(TestContext context, int fromX, int toX, int z) {
-    return IntStream.rangeClosed(fromX, toX).mapToObj(x -> floor(context, x, z)).toList();
+    return tops(context, floorRow(fromX, toX, z));
+  }
+
+  private static List<BlockPos> floorRow(int fromX, int toX, int z) {
+    return IntStream.rangeClosed(fromX, toX).mapToObj(x -> onFloor(x, z)).toList();
+  }
+
+  private static List<WireFace> tops(TestContext context, List<BlockPos> blocks) {
+    return blocks.stream()
+        .map(block -> new WireFace(context.getAbsolutePos(block), Direction.UP))
+        .toList();
   }
 
   private static ItemStack wire(Hue hue, int count) {
@@ -79,15 +90,13 @@ public class WireSealGameTest implements FabricGameTest {
     WireLaying.lay(player, faces);
   }
 
-  private static void layAndSeal(
-      TestContext context,
-      ServerPlayerEntity player,
-      List<WireFace> faces,
-      BlockPos waxed,
-      Hue hue) {
+  private static List<WireFace> layAndSeal(
+      TestContext context, ServerPlayerEntity player, List<BlockPos> blocks, Hue hue) {
+    List<WireFace> faces = tops(context, blocks);
     lay(player, faces, hue);
     TestPlayerItems.hold(player, honeycomb(1), wire(hue, 1));
-    ClientActions.useOn(context, player, waxed, Direction.UP);
+    ClientActions.useOn(context, player, blocks.get(0), Direction.UP);
+    return faces;
   }
 
   private static List<LampLook> openedLooks(ServerPlayerEntity player) {
@@ -126,8 +135,7 @@ public class WireSealGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void aStrangerGetsNoPacketDataForSealedWire(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     TestPlayerItems.hold(owner, wire(Hue.RED, 1), ItemStack.EMPTY);
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
     TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
@@ -149,14 +157,14 @@ public class WireSealGameTest implements FabricGameTest {
   public void aPanelSendsASealedLookOnlyToThoseWhoMaySeeIt(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    ServerPlayerEntity operator = TestPlayers.join(context, standing(3, 4));
-    TestPlayers.setOperator(operator, true);
+    ServerPlayerEntity operator =
+        TestPlayers.join(context, TestPlayerSpec.at(standing(3, 4)).operator());
     ClientActions.command(operator, "hardwired override");
     BlockPos panel = standing(3, 2);
     context.setBlockState(
         panel,
         ModBlocks.CONTROL_PANEL.getDefaultState().with(WallMountedBlock.FACE, BlockFace.FLOOR));
-    layAndSeal(context, owner, run(context, 2, 4, 2), onFloor(2, 2), Hue.RED);
+    layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     LampLook sealedLook = new LampLook(Hue.BLUE, 5);
     context.waitAndRun(
         VIEW_TICKS,
@@ -207,8 +215,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void theInspectorRefusesSealedWire(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     TestPlayerItems.hold(owner, wire(Hue.RED, 1), ItemStack.EMPTY);
     TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
     WireInspectPayload request = new WireInspectPayload(faces.get(0), Hue.RED.ordinal());
@@ -260,8 +267,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void aStrangerCannotCutSealedWire(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
     WireLaying.remove(stranger, faces.get(1));
     context.assertTrue(
@@ -274,8 +280,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void hiddenWireNeverDecidesWhichWireIsCut(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = run(context, 2, 3, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 3, 2), Hue.RED);
     lay(stranger, faces.subList(0, 1), Hue.BLUE);
     TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
     WireLaying.remove(stranger, faces.get(0));
@@ -291,8 +296,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void aStrangersWireSitsOnAndBesideSealedWireWithNoSign(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     WireFace shared = faces.get(1);
     WireFace beside = floor(context, 5, 2);
     lay(stranger, List.of(shared, beside), Hue.RED);
@@ -324,7 +328,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void joiningASealedNetworkSealsOpenWireAtNoCost(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    layAndSeal(context, owner, run(context, 1, 2, 2), onFloor(1, 2), Hue.PLAIN);
+    layAndSeal(context, owner, floorRow(1, 2, 2), Hue.PLAIN);
     lay(stranger, run(context, 4, 5, 2), Hue.PLAIN);
     lay(owner, run(context, 3, 3, 2), Hue.PLAIN);
     WireCell far = cell(floor(context, 5, 2), Hue.PLAIN, owner.getUuid());
@@ -339,8 +343,8 @@ public class WireSealGameTest implements FabricGameTest {
   public void networksOfDifferentOwnersNeverJoin(TestContext context) {
     ServerPlayerEntity first = TestPlayers.join(context, standing(3, 4));
     ServerPlayerEntity second = TestPlayers.join(context, standing(4, 4));
-    layAndSeal(context, first, run(context, 1, 3, 2), onFloor(1, 2), Hue.PLAIN);
-    layAndSeal(context, second, run(context, 4, 6, 2), onFloor(4, 2), Hue.PLAIN);
+    layAndSeal(context, first, floorRow(1, 3, 2), Hue.PLAIN);
+    layAndSeal(context, second, floorRow(4, 6, 2), Hue.PLAIN);
     context.assertTrue(
         grid(context).networkOf(cell(floor(context, 3, 2), Hue.PLAIN, first.getUuid())).size() == 3
             && grid(context)
@@ -356,8 +360,7 @@ public class WireSealGameTest implements FabricGameTest {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity operator = TestPlayers.join(context, standing(5, 4));
     ServerPlayerEntity visitor = TestPlayers.join(context, standing(3, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     TestPlayers.setOperator(operator, true);
     TestPlayerItems.hold(operator, wire(Hue.RED, 1), ItemStack.EMPTY);
     TestPlayerItems.hold(visitor, wire(Hue.RED, 1), ItemStack.EMPTY);
@@ -405,8 +408,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void anAxeRemovesTheOwnersSealAndReturnsNothing(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     ItemStack strangersAxe = new ItemStack(Items.IRON_AXE);
     TestPlayerItems.hold(stranger, strangersAxe, wire(Hue.RED, 1));
     ClientActions.useOn(context, stranger, onFloor(2, 2), Direction.UP);
@@ -428,8 +430,7 @@ public class WireSealGameTest implements FabricGameTest {
   public void removingASealOverOpenWireConservesWire(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = run(context, 2, 3, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 3, 2), Hue.RED);
     lay(stranger, faces.subList(0, 1), Hue.RED);
     TestPlayerItems.hold(owner, new ItemStack(Items.IRON_AXE), wire(Hue.RED, 1));
     ClientActions.useOn(context, owner, onFloor(3, 2), Direction.UP);
@@ -446,8 +447,7 @@ public class WireSealGameTest implements FabricGameTest {
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
     BlockPos host = standing(3, 2);
     context.setBlockState(host, Blocks.COPPER_BLOCK);
-    WireFace face = new WireFace(context.getAbsolutePos(host), Direction.UP);
-    layAndSeal(context, owner, List.of(face), host, Hue.RED);
+    WireFace face = layAndSeal(context, owner, List.of(host), Hue.RED).get(0);
     context.expectBlock(Blocks.COPPER_BLOCK, host);
     TestPlayerItems.hold(stranger, honeycomb(1), wire(Hue.RED, 1));
     ClientActions.useOn(context, stranger, host, Direction.UP);
@@ -460,8 +460,7 @@ public class WireSealGameTest implements FabricGameTest {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
     ServerPlayerEntity operator = TestPlayers.join(context, standing(3, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    layAndSeal(context, owner, faces, onFloor(2, 2), Hue.RED);
+    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
     UUID ownerId = owner.getUuid();
     TestPlayers.leave(owner);
     TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
@@ -484,8 +483,7 @@ public class WireSealGameTest implements FabricGameTest {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     BlockPos host = standing(3, 2);
     context.setBlockState(host, Blocks.STONE);
-    WireFace face = new WireFace(context.getAbsolutePos(host), Direction.UP);
-    layAndSeal(context, owner, List.of(face), host, Hue.RED);
+    WireFace face = layAndSeal(context, owner, List.of(host), Hue.RED).get(0);
     context.setBlockState(host, Blocks.AIR);
     context.waitAndRun(
         VIEW_TICKS,

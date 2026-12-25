@@ -6,6 +6,7 @@ import com.grahambartley.hardwired.lift.LiftCarEntity;
 import com.grahambartley.hardwired.lift.LiftCarWalls;
 import com.grahambartley.hardwired.lift.LiftShaft;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import com.grahambartley.shared.gametest.TestPlayerItems;
 import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
@@ -192,7 +193,7 @@ public class LiftGateGameTest implements FabricGameTest {
     ServerPlayerEntity player =
         TestPlayers.join(context, TestPlayerSpec.at(placed.north()).creative());
     ItemStack stack = new ItemStack(ModBlocks.LARGE_LIFT_FLOOR);
-    player.setStackInHand(Hand.MAIN_HAND, stack);
+    TestPlayerItems.hold(player, stack);
     BlockHitResult hit =
         new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
     ActionResult result =
