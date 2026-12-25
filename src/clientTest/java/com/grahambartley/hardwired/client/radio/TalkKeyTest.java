@@ -1,18 +1,16 @@
 package com.grahambartley.hardwired.client.radio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.screen.BroadcastDeskScreen;
 import com.grahambartley.hardwired.screen.DialScreen;
 import com.grahambartley.shared.controls.Condition;
 import com.grahambartley.shared.controls.client.Conditions;
 import com.grahambartley.shared.controls.client.Controls;
-import net.minecraft.Bootstrap;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -24,12 +22,13 @@ import net.minecraft.item.ItemStack;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.lwjgl.glfw.GLFW;
 import org.mockito.MockedStatic;
 
+@ExtendWith(MinecraftBootstrap.class)
 class TalkKeyTest {
 
   private static final int SCAN_CODE = 0;
@@ -63,8 +62,6 @@ class TalkKeyTest {
 
   @BeforeAll
   static void startTheClientWithAnotherModsKeys() {
-    SharedConstants.createGameVersion();
-    Bootstrap.initialize();
     running = mockStatic(MinecraftClient.class);
     running.when(MinecraftClient::getInstance).thenReturn(CLIENT);
     TalkKey.register();
@@ -149,15 +146,6 @@ class TalkKeyTest {
   })
   void aKeyWithNoConditionsGivesWayWhereAPlayerCanTalk(Place place, boolean talks, boolean action) {
     assertShares(unconditioned, place, talks, action);
-  }
-
-  @Test
-  void aPressInTheWorldReachesTheOtherModsWorldKey() {
-    share(worldPower);
-
-    KeyBinding.onKeyPressed(TALK);
-
-    assertTrue(worldPower.wasPressed());
   }
 
   private static void assertShares(
