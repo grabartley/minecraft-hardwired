@@ -1,11 +1,11 @@
 package com.grahambartley.hardwired.gametest;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.AbstractLampBlock;
 import com.grahambartley.hardwired.block.MountedDeviceBlock;
 import com.grahambartley.hardwired.block.PolePart;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
 import com.grahambartley.hardwired.block.TelephonePoleBlock;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModItems;
 import com.grahambartley.hardwired.wire.Hue;
@@ -298,7 +298,7 @@ public final class PoleGameTest implements FabricGameTest {
               LIGHTNING_TICKS,
               () -> {
                 context.assertTrue(
-                    cell.charge() == Hardwired.SERVER_CONFIG.power().lightningCharge(),
+                    cell.charge() == HardwiredConfig.current().power().lightningCharge(),
                     "one strike must fill once, got " + cell.charge());
                 TestPlayers.finish(context, player);
               });

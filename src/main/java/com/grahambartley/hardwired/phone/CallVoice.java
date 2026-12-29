@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.phone;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.network.CallVoicePayload;
 import com.grahambartley.hardwired.radio.VoiceFormat;
 import com.grahambartley.hardwired.radio.VoiceRateLimit;
@@ -37,7 +37,7 @@ public final class CallVoice {
             call.filter(Call::isConnected).isPresent(),
             phone,
             player.getUuid(),
-            Hardwired.SERVER_CONFIG.phone().voiceCalls(),
+            HardwiredConfig.current().phone().voiceCalls(),
             frame.adpcm().length);
     long now = Util.getMeasuringTimeMs();
     if (heard.isEmpty()

@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.wire;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.entity.LivingEntity;
@@ -79,7 +79,7 @@ public final class WireSealing {
   private static boolean reown(
       ServerPlayerEntity player, WireEngine engine, WireNetwork network, UUID owner) {
     if (engine.grid().sizeAfterReowning(network, owner)
-        > Hardwired.SERVER_CONFIG.wire().maxNetworkSize()) {
+        > HardwiredConfig.current().wire().maxNetworkSize()) {
       player.sendMessage(Text.translatable("message.hardwired.network_full"), true);
       return false;
     }

@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.wire;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -21,7 +21,7 @@ public final class PistonWireMover {
       carried.addAll(engine.grid().cellsOn(pos));
     }
     carried.forEach(engine::cut);
-    int limit = Hardwired.SERVER_CONFIG.wire().maxNetworkSize();
+    int limit = HardwiredConfig.current().wire().maxNetworkSize();
     land(engine.grid(), carried, motion, limit, engine::lay).forEach(engine::dropItem);
   }
 

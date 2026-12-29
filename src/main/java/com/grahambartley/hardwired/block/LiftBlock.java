@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.ElectronicsDriver;
@@ -96,7 +96,7 @@ public class LiftBlock extends TableDeviceBlock {
             .car()
             .filter(car -> car.run().phase() == LiftPhase.MOVING)
             .isPresent();
-    return moving ? ratedLoad(Hardwired.SERVER_CONFIG.power()) : 0;
+    return moving ? ratedLoad(HardwiredConfig.current().power()) : 0;
   }
 
   @Override

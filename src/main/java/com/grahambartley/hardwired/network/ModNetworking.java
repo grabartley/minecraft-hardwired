@@ -6,8 +6,6 @@ import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.device.IntercomActions;
 import com.grahambartley.hardwired.device.MainPanelActions;
 import com.grahambartley.hardwired.lift.LiftActions;
-import com.grahambartley.hardwired.network.ServerConfigPayloads.EditServerConfigC2SPayload;
-import com.grahambartley.hardwired.network.ServerConfigPayloads.SyncServerConfigS2CPayload;
 import com.grahambartley.hardwired.phone.CallVoice;
 import com.grahambartley.hardwired.phone.ExchangeActions;
 import com.grahambartley.hardwired.phone.PhoneActions;
@@ -15,7 +13,6 @@ import com.grahambartley.hardwired.power.DeviceInspector;
 import com.grahambartley.hardwired.radio.DeskActions;
 import com.grahambartley.hardwired.radio.DeskVoice;
 import com.grahambartley.hardwired.radio.RadioActions;
-import com.grahambartley.hardwired.server.ServerConfigService;
 import com.grahambartley.hardwired.wire.WireInspector;
 import com.grahambartley.hardwired.wire.WireLaying;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -34,12 +31,6 @@ public final class ModNetworking {
     PayloadTypeRegistry.playS2C().register(WireViewClearPayload.ID, WireViewClearPayload.CODEC);
     PayloadTypeRegistry.playS2C()
         .register(WireInspectResultPayload.ID, WireInspectResultPayload.CODEC);
-    PayloadTypeRegistry.playS2C()
-        .register(SyncServerConfigS2CPayload.ID, SyncServerConfigS2CPayload.CODEC);
-    PayloadTypeRegistry.playC2S()
-        .register(EditServerConfigC2SPayload.ID, EditServerConfigC2SPayload.CODEC);
-    ServerPlayNetworking.registerGlobalReceiver(
-        EditServerConfigC2SPayload.ID, ServerConfigService::edit);
     PayloadTypeRegistry.playC2S().register(PanelActionPayload.ID, PanelActionPayload.CODEC);
     PayloadTypeRegistry.playC2S().register(JunctionSetPayload.ID, JunctionSetPayload.CODEC);
     PayloadTypeRegistry.playS2C().register(OpenDevicePayload.ID, OpenDevicePayload.CODEC);

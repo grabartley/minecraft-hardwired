@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.radio;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
 import java.util.Collection;
 import java.util.Comparator;
@@ -25,7 +25,7 @@ public final class RadioTuner {
   private RadioTuner() {}
 
   public static Optional<Reception> best(ServerWorld world, BlockPos pos, int frequency) {
-    RadioSettings settings = Hardwired.SERVER_CONFIG.radio();
+    RadioSettings settings = HardwiredConfig.current().radio();
     BlockPos.Mutable probe = pos.mutableCopy();
     double depth =
         depthAbove(

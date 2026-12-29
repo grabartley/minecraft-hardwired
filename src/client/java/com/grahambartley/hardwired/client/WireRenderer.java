@@ -1,8 +1,7 @@
 package com.grahambartley.hardwired.client;
 
 import com.grahambartley.hardwired.Hardwired;
-import com.grahambartley.hardwired.config.ClientDisplaySettings;
-import com.grahambartley.hardwired.config.ClientSettingsStore;
+import com.grahambartley.hardwired.config.DisplaySettings;
 import com.grahambartley.hardwired.item.WireItem;
 import com.grahambartley.hardwired.network.WireChunkPayload;
 import com.grahambartley.hardwired.network.WireChunkPayload.CellView;
@@ -10,6 +9,7 @@ import com.grahambartley.hardwired.network.WireChunkPayload.MarkView;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireTopology;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
@@ -43,6 +43,9 @@ public final class WireRenderer {
   private static final int WAX_AMBER = 0xE8A020;
   private static final float WAX_SCALE = 2.0F;
 
+  private static final int ALPHA_SHIFT = 24;
+  private static final int FULL_ALPHA = 255;
+
   private WireRenderer() {}
 
   public static void render(WorldRenderContext context) {
@@ -57,12 +60,15 @@ public final class WireRenderer {
     VertexConsumerProvider.Immediate buffers =
         client.getBufferBuilders().getEntityVertexConsumers();
     VertexConsumer through = buffers.getBuffer(THROUGH_BLOCKS);
-    ClientDisplaySettings settings = ClientSettingsStore.get();
-    drawAll(through, matrix, settings.throughBlocksAlpha(), true);
+    drawAll(through, matrix, alpha(ClientSettings.value(DisplaySettings.THROUGH_BLOCKS)), true);
     buffers.draw(THROUGH_BLOCKS);
     VertexConsumer surface = buffers.getBuffer(ON_SURFACE);
-    drawAll(surface, matrix, settings.onSurfaceAlpha(), false);
+    drawAll(surface, matrix, alpha(ClientSettings.value(DisplaySettings.ON_SURFACE)), false);
     buffers.draw(ON_SURFACE);
+  }
+
+  private static int alpha(int percent) {
+    return (percent * FULL_ALPHA / 100) << ALPHA_SHIFT;
   }
 
   private static void drawAll(
@@ -72,7 +78,7 @@ public final class WireRenderer {
       for (int index = 0; index < lanes.length; index++) {
         drawCell(consumer, matrix, chunk.cells().get(index), lanes[index], alpha, bothSides);
       }
-      if (ClientSettingsStore.get().showMarkers()) {
+      if (ClientSettings.value(DisplaySettings.SHOW_MARKERS)) {
         for (MarkView mark : chunk.marks()) {
           drawMark(consumer, matrix, mark, alpha);
         }

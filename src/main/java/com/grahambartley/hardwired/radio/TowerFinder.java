@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.radio;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.RadioMastBlock;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.wire.WireEngine;
 import java.util.Comparator;
@@ -15,14 +15,14 @@ public final class TowerFinder {
   public record Found(BlockPos foot, TowerColumn column) {
 
     public int reach() {
-      return column.reach(Hardwired.SERVER_CONFIG.radio());
+      return column.reach(HardwiredConfig.current().radio());
     }
   }
 
   private TowerFinder() {}
 
   public static Optional<Found> tallest(ServerWorld world, BlockPos wired) {
-    RadioSettings settings = Hardwired.SERVER_CONFIG.radio();
+    RadioSettings settings = HardwiredConfig.current().radio();
     return WireEngine.of(world).loadedOnNetwork(wired).stream()
         .filter(pos -> world.getBlockState(pos).getBlock() instanceof RadioMastBlock)
         .map(pos -> at(world, pos))

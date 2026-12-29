@@ -5,7 +5,6 @@ import static com.grahambartley.hardwired.gametest.RadioStage.*;
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
 import com.grahambartley.hardwired.block.SpeakerBlockEntity;
-import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.network.VoiceFramePayload;
@@ -37,19 +36,15 @@ public class VoiceGameTest implements FabricGameTest {
   private static final byte[] FRAME = new byte[VoiceFormat.MOST_FRAME_BYTES];
   private static final byte[] TOO_LONG = new byte[VoiceFormat.MOST_FRAME_BYTES + 1];
 
-  private static HardwiredConfig savedConfig;
-
   @BeforeBatch(batchId = VOICE_OFF_BATCH)
   public void turnVoiceOff(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig.withRadio(
-            RadioSettings.DEFAULTS.withTowerMinMasts(MASTS).withVoiceBroadcasts(false));
+    TestSettings.use(world, RadioSettings.TOWER_MIN_MASTS, MASTS);
+    TestSettings.use(world, RadioSettings.VOICE_BROADCASTS, false);
   }
 
   @AfterBatch(batchId = VOICE_OFF_BATCH)
   public void restoreVoice(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   private static ServerPlayerEntity goOnAir(TestContext context) {

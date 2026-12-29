@@ -31,6 +31,8 @@ configurations {
 dependencies {
 	modImplementation "com.grahambartley.shared:controls:${project.shared_version}"
 	include "com.grahambartley.shared:controls:${project.shared_version}"
+	modImplementation "com.grahambartley.shared:config:${project.shared_version}"
+	include "com.grahambartley.shared:config:${project.shared_version}"
 
 	modGametestImplementation "com.grahambartley.shared:gametest:${project.shared_version}"
 

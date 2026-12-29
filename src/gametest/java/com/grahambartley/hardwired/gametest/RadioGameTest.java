@@ -2,13 +2,12 @@ package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.RadioStage.*;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.BroadcastDeskBlock;
 import com.grahambartley.hardwired.block.RadioBlock;
 import com.grahambartley.hardwired.block.RadioBlockEntity;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
 import com.grahambartley.hardwired.block.SpeakerBlock;
-import com.grahambartley.hardwired.config.HardwiredConfig;
+import com.grahambartley.hardwired.config.PowerRatings;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.radio.DeskAction;
@@ -40,8 +39,6 @@ public class RadioGameTest implements FabricGameTest {
   private static final int MEASURE_FROM = SETTLE + 2 * BEAT;
   private static final int STRONG_CELL = 64;
 
-  private static HardwiredConfig savedConfig;
-
   @BeforeBatch(batchId = TUNING_BATCH)
   public void lowerTheTowerRuleForTuning(ServerWorld world) {
     lowerTheTowerRule(world);
@@ -54,35 +51,25 @@ public class RadioGameTest implements FabricGameTest {
 
   @BeforeBatch(batchId = BATCH)
   public void lowerTheTowerRule(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig
-            .withRadio(RadioSettings.DEFAULTS.withTowerMinMasts(MASTS))
-            .withPower(
-                savedConfig
-                    .power()
-                    .withRatings(savedConfig.power().ratings().withCellRating(STRONG_CELL)));
+    TestSettings.use(world, RadioSettings.TOWER_MIN_MASTS, MASTS);
+    TestSettings.use(world, PowerRatings.CELL_RATING, STRONG_CELL);
   }
 
   @AfterBatch(batchId = BATCH)
   public void restoreTheTowerRule(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @BeforeBatch(batchId = SHORT_REACH_BATCH)
   public void shortenTheReach(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig.withRadio(
-            RadioSettings.DEFAULTS
-                .withTowerMinMasts(MASTS)
-                .withTowerBaseReach(0)
-                .withTowerReachPerMast(1));
+    TestSettings.use(world, RadioSettings.TOWER_MIN_MASTS, MASTS);
+    TestSettings.use(world, RadioSettings.TOWER_BASE_REACH, 0);
+    TestSettings.use(world, RadioSettings.TOWER_REACH_PER_MAST, 1);
   }
 
   @AfterBatch(batchId = SHORT_REACH_BATCH)
   public void restoreTheReach(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 100)

@@ -20,7 +20,7 @@ import static com.grahambartley.hardwired.gametest.PhoneStage.placeExchange;
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.BellBoxBlock;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
-import com.grahambartley.hardwired.config.HardwiredConfig;
+import com.grahambartley.hardwired.config.PhoneSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.PhoneDevice;
 import com.grahambartley.hardwired.network.CallVoicePayload;
@@ -66,8 +66,6 @@ public class TelephoneGameTest implements FabricGameTest {
   private static final BlockPos BELL = at(3, 1);
   private static final Identifier NUMBER_PLEASE = Identifier.of(Hardwired.MOD_ID, "number_please");
   private static final Identifier PARTY_LINE = Identifier.of(Hardwired.MOD_ID, "party_line");
-
-  private static HardwiredConfig savedConfig;
 
   private static void placeBellBox(TestContext context, boolean ringing) {
     context.setBlockState(BELL.south(), Blocks.STONE);
@@ -451,13 +449,12 @@ public class TelephoneGameTest implements FabricGameTest {
 
   @BeforeBatch(batchId = VOICE_OFF_BATCH)
   public void turnVoiceCallsOff(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG = savedConfig.withPhone(savedConfig.phone().withVoiceCalls(false));
+    TestSettings.use(world, PhoneSettings.VOICE_CALLS, false);
   }
 
   @AfterBatch(batchId = VOICE_OFF_BATCH)
   public void restoreVoiceCalls(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = BENCH, tickLimit = 80)

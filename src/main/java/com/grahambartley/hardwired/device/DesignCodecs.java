@@ -19,7 +19,7 @@ public final class DesignCodecs {
   private DesignCodecs() {}
 
   private static DataResult<Design> decode(String text) {
-    return switch (DesignText.parse(text, CircuitSettings.MAX_PARTS_MAX)) {
+    return switch (DesignText.parse(text, CircuitSettings.MOST_PARTS)) {
       case DesignText.Result.Accepted accepted -> DataResult.success(accepted.design());
       case DesignText.Result.Refused refused ->
           DataResult.error(() -> "bad circuit design: " + refused.reason());

@@ -1,6 +1,5 @@
 package com.grahambartley.hardwired.gametest;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.MountedDeviceBlock;
 import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.WireSettings;
@@ -38,11 +37,9 @@ public class WireEdgeGameTest implements FabricGameTest {
   private static final int FLOOR_Y = -1;
   private static final int SETTLE_TICKS = 4;
   private static final int NO_UPDATES = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
-  private static final int LIMIT = WireSettings.NETWORK_SIZE_MIN;
+  private static final int LIMIT = 64;
   private static final int CLIMB = LIMIT / 2 - 1;
   private static final int VIEW_TICKS = 6;
-
-  private final HardwiredConfig savedConfig = Hardwired.SERVER_CONFIG;
 
   private static WireEngine engine(TestContext context) {
     return WireEngine.of(context.getWorld());
@@ -196,17 +193,17 @@ public class WireEdgeGameTest implements FabricGameTest {
 
   @BeforeBatch(batchId = "wire-limit")
   public void useTheSmallestLimit(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig.withWire(savedConfig.wire().withMaxNetworkSize(LIMIT));
+    TestSettings.use(world, WireSettings.MAX_NETWORK_SIZE, LIMIT);
   }
 
   @AfterBatch(batchId = "wire-limit")
   public void restoreTheLimit(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = BENCH, batchId = "wire-view-range", tickLimit = 60)
   public void wirePastTheRangeIsNotSentAndFollowsTheHolderWithinAChunk(TestContext context) {
-    int range = Hardwired.SERVER_CONFIG.wire().viewRangeBlocks();
+    int range = HardwiredConfig.current().wire().viewRangeBlocks();
     BlockPos feet = standing(1, 1);
     WireFace near = new WireFace(context.getAbsolutePos(new BlockPos(1, FLOOR_Y, 1)), Direction.UP);
     WireFace far = new WireFace(near.pos().up(range + 8), Direction.UP);

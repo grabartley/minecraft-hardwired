@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.device.WireDevice;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -108,7 +108,7 @@ public final class RadioMastBlock extends Block implements WireDevice {
   @Override
   protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
     if (random.nextFloat()
-        < CopperCare.ageChance(Hardwired.SERVER_CONFIG.lamp().ageRateMultiplierPercent())) {
+        < CopperCare.ageChance(HardwiredConfig.current().lamp().ageRateMultiplierPercent())) {
       world.setBlockState(pos, state.with(CopperCare.AGE, state.get(CopperCare.AGE) + 1));
     }
   }

@@ -1,8 +1,8 @@
 package com.grahambartley.hardwired.phone;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.ExchangeBlock;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PhoneSettings;
 import com.grahambartley.hardwired.device.ActionRate;
 import com.grahambartley.hardwired.power.PowerGrids;
@@ -327,7 +327,7 @@ public final class Switchboard {
   }
 
   private static PhoneSettings settings() {
-    return Hardwired.SERVER_CONFIG.phone();
+    return HardwiredConfig.current().phone();
   }
 
   static Optional<Call> ringingCall(

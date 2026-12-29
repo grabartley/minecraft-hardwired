@@ -4,7 +4,6 @@ import com.grahambartley.hardwired.block.RadioBlockEntity;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.network.RadioSetPayload;
 import com.grahambartley.hardwired.radio.Frequency;
-import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.Signal;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.DrawContext;
@@ -71,14 +70,10 @@ public final class RadioScreen extends Screen {
           frequency = next;
           send();
         });
-    ConfigIntSlider slider =
-        new ConfigIntSlider(
+    VolumeSlider slider =
+        new VolumeSlider(
             inner,
             ROW_HEIGHT,
-            Text.translatable("screen.hardwired.radio.volume"),
-            "%",
-            0,
-            ReceptionMix.MAX_VOLUME,
             volume,
             next -> {
               volume = next;

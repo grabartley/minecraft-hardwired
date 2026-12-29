@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.device.PanelAction;
 import com.grahambartley.hardwired.device.PanelDevice;
 import com.grahambartley.hardwired.device.PanelKind;
@@ -71,7 +71,7 @@ public final class SwitchBlock extends MountedDeviceBlock implements PanelDevice
       recallScene(world, pos, state.get(SCENE) - 1);
     }
     if (!latching) {
-      world.scheduleBlockTick(pos, this, Hardwired.SERVER_CONFIG.device().buttonHoldTicks());
+      world.scheduleBlockTick(pos, this, HardwiredConfig.current().device().buttonHoldTicks());
     }
   }
 

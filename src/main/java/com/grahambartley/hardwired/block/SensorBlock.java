@@ -1,6 +1,7 @@
 package com.grahambartley.hardwired.block;
 
 import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import java.util.function.BiPredicate;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.EntityType;
@@ -33,7 +34,7 @@ public final class SensorBlock extends MountedDeviceBlock {
     return !world
         .getEntitiesByClass(
             LivingEntity.class,
-            new Box(pos).expand(Hardwired.SERVER_CONFIG.device().motionSensorRangeBlocks()),
+            new Box(pos).expand(HardwiredConfig.current().device().motionSensorRangeBlocks()),
             EntityPredicates.EXCEPT_SPECTATOR.and(entity -> !entity.getType().isIn(IGNORED)))
         .isEmpty();
   }

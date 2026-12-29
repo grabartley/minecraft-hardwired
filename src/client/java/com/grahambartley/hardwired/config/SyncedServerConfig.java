@@ -1,26 +1,18 @@
 package com.grahambartley.hardwired.config;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import com.grahambartley.shared.config.api.ConfigValues;
+import com.grahambartley.shared.config.client.api.SyncedSettings;
+import java.util.function.Supplier;
 
 public final class SyncedServerConfig {
 
-  private static volatile HardwiredConfig current = HardwiredConfig.defaults();
+  private static final Supplier<HardwiredConfig> CURRENT =
+      ConfigValues.derived(
+          () -> SyncedSettings.values(HardwiredConfig.SPEC), HardwiredConfig::from);
 
   private SyncedServerConfig() {}
 
   public static HardwiredConfig get() {
-    return current;
-  }
-
-  public static void apply(final HardwiredConfig config) {
-    current = config;
-  }
-
-  public static void resetOnDisconnect() {
-    ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
-  }
-
-  public static void reset() {
-    current = HardwiredConfig.defaults();
+    return CURRENT.get();
   }
 }

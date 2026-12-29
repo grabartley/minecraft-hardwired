@@ -1,6 +1,5 @@
 package com.grahambartley.hardwired.wire;
 
-import com.grahambartley.hardwired.server.ServerConfigService;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -15,6 +14,7 @@ import net.minecraft.world.PersistentState;
 
 public final class WireOverrides extends PersistentState {
 
+  public static final int PERMISSION_LEVEL = 2;
   public static final String KEY = "hardwired_overrides";
   private static final String OPERATORS = "operators";
   private static final Type<WireOverrides> TYPE =
@@ -27,7 +27,7 @@ public final class WireOverrides extends PersistentState {
   }
 
   public static boolean isActive(ServerPlayerEntity player) {
-    return player.hasPermissionLevel(ServerConfigService.OP_PERMISSION_LEVEL)
+    return player.hasPermissionLevel(PERMISSION_LEVEL)
         && of(player.getServer()).isOn(player.getUuid());
   }
 

@@ -82,22 +82,21 @@ Hardwired works in singleplayer and on servers, on Minecraft `1.21.1`. Hold `V` 
 
 ## Settings
 
-Most numbers in the mod are settings, from how far you can see hidden wire to how much power each device draws. Change them on the settings screen in Mod Menu, or with `/hardwired config`. On a server, only operators can. How wire shows, coloured light, radio static, electric hum, voices and your microphone are each player's own choice, under This Device on that same screen.
+Most numbers in the mod are settings, from how far you can see hidden wire to how much power each device draws. Change them on the settings screen in Mod Menu, or with `/hardwired config`. On a server, only operators can. How wire shows, coloured light, radio static, electric hum, voices and your microphone are each player's own choice, at the top of that same screen.
 
 <details>
 <summary><b>Commands</b></summary>
 
-Any player can use `/hardwired` to list the settings. Every other `/hardwired` command needs operator permission.
+| Command                               | Who       | What it does                                      |
+|---------------------------------------|-----------|---------------------------------------------------|
+| `/hardwired` or `/hardwired status`   | Anyone    | Lists every setting and its value                 |
+| `/hardwired config`                   | Anyone    | Lists the setting commands you can use            |
+| `/hardwired config <setting>`         | Anyone    | Shows one setting, its range and its default      |
+| `/hardwired config <setting> <value>` | Operators | Changes a setting                                 |
+| `/hardwired config reset [setting]`   | Operators | Puts every setting, or one, back to its default   |
+| `/hardwired override`                 | Operators | Turns seeing and changing sealed wire on or off   |
 
-```
-/hardwired
-/hardwired status
-/hardwired override
-/hardwired config <setting> <value>
-/hardwired config reset
-```
-
-`/hardwired override` lets an operator see and change sealed wire. Each player can also change their own settings with `/hardwiredclient config <setting> <value>`.
+Each player can read and change their own settings the same way with `/hardwiredclient config`.
 
 </details>
 

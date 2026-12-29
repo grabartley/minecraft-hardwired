@@ -10,7 +10,6 @@ import com.grahambartley.hardwired.block.JunctionBlock;
 import com.grahambartley.hardwired.block.LampBlockEntity;
 import com.grahambartley.hardwired.block.PhoneBoxPaint;
 import com.grahambartley.hardwired.block.RadioBlockEntity;
-import com.grahambartley.hardwired.client.ClientConfigCommand;
 import com.grahambartley.hardwired.client.DeviceHud;
 import com.grahambartley.hardwired.client.DeviceReadings;
 import com.grahambartley.hardwired.client.LiftCarRenderer;
@@ -28,9 +27,9 @@ import com.grahambartley.hardwired.client.power.PowerSounds;
 import com.grahambartley.hardwired.client.power.PowerTooltip;
 import com.grahambartley.hardwired.client.radio.BroadcastSounds;
 import com.grahambartley.hardwired.client.radio.CallVoiceSounds;
+import com.grahambartley.hardwired.client.radio.MicrophoneSource;
 import com.grahambartley.hardwired.client.radio.TalkKey;
-import com.grahambartley.hardwired.config.ClientSettingsStore;
-import com.grahambartley.hardwired.config.SyncedServerConfig;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.network.CircuitResultPayload;
 import com.grahambartley.hardwired.network.ExchangeViewPayload;
 import com.grahambartley.hardwired.network.LiftViewPayload;
@@ -38,7 +37,6 @@ import com.grahambartley.hardwired.network.MainPanelViewPayload;
 import com.grahambartley.hardwired.network.OpenDevicePayload;
 import com.grahambartley.hardwired.network.PhoneSaidPayload;
 import com.grahambartley.hardwired.network.PhoneViewPayload;
-import com.grahambartley.hardwired.network.ServerConfigPayloads.SyncServerConfigS2CPayload;
 import com.grahambartley.hardwired.network.SpanViewPayload;
 import com.grahambartley.hardwired.network.WireChunkPayload;
 import com.grahambartley.hardwired.network.WireInspectResultPayload;
@@ -60,6 +58,7 @@ import com.grahambartley.hardwired.screen.PhoneScreens;
 import com.grahambartley.hardwired.screen.RadioScreen;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.LampLook;
+import com.grahambartley.shared.config.client.api.RuntimeOptions;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
@@ -71,7 +70,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
@@ -132,10 +130,6 @@ public class HardwiredClient implements ClientModInitializer {
         (payload, context) -> showCircuitResult(context.client(), payload));
     ClientPlayNetworking.registerGlobalReceiver(
         SpanViewPayload.ID, (payload, context) -> ClientSpans.receive(payload));
-    ClientPlayNetworking.registerGlobalReceiver(
-        SyncServerConfigS2CPayload.ID,
-        (payload, context) -> SyncedServerConfig.apply(payload.config()));
-    SyncedServerConfig.resetOnDisconnect();
     ClientPlayConnectionEvents.DISCONNECT.register(
         (handler, client) -> {
           WireViewStore.clear();
@@ -151,7 +145,7 @@ public class HardwiredClient implements ClientModInitializer {
     HudRenderCallback.EVENT.register(WireHud::render);
     HudRenderCallback.EVENT.register(DeviceHud::render);
     registerColors();
-    ClientSettingsStore.load(FabricLoader.getInstance().getConfigDir());
+    RuntimeOptions.register(SoundSettings.MICROPHONE, MicrophoneSource::names);
     DeviceAnimations.register();
     ANIMATED_TYPES.forEach(HardwiredClient::registerAnimated);
     LiftCarRenderer.registerModels();
@@ -163,7 +157,6 @@ public class HardwiredClient implements ClientModInitializer {
     PowerTooltip.register();
     TalkKey.register();
     CallVoiceSounds.register();
-    ClientConfigCommand.register();
     EntityRendererRegistry.register(ModEntities.LIFT_CAR, LiftCarRenderer::small);
     EntityRendererRegistry.register(ModEntities.LARGE_LIFT_CAR, LiftCarRenderer::large);
   }

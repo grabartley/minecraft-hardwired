@@ -5,7 +5,7 @@ import com.grahambartley.hardwired.block.AlarmBlock;
 import com.grahambartley.hardwired.block.ElectronicBlockEntity;
 import com.grahambartley.hardwired.block.IntercomBlock;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
-import com.grahambartley.hardwired.config.HardwiredConfig;
+import com.grahambartley.hardwired.config.DeviceSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.IntercomActions;
 import com.grahambartley.hardwired.network.IntercomSayPayload;
@@ -47,8 +47,6 @@ public class ElectronicsGameTest implements FabricGameTest {
   private static final BlockPos SWITCH = at(7, 1);
   private static final BlockPos ALARM = at(4, 1);
   private static final Identifier LIGHTS_OUT = Identifier.of(Hardwired.MOD_ID, "lights_out");
-
-  private static HardwiredConfig savedConfig;
 
   private static BlockPos at(int x, int z) {
     return new BlockPos(x, FLOOR_Y + 1, z);
@@ -254,14 +252,12 @@ public class ElectronicsGameTest implements FabricGameTest {
 
   @BeforeBatch(batchId = RANGE_BATCH)
   public void shortenRange(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig.withDevice(savedConfig.device().withIntercomRangeBlocks(SHORT_RANGE));
+    TestSettings.use(world, DeviceSettings.INTERCOM_RANGE_BLOCKS, SHORT_RANGE);
   }
 
   @AfterBatch(batchId = RANGE_BATCH)
   public void restoreRange(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = BENCH, batchId = RANGE_BATCH, tickLimit = 40)

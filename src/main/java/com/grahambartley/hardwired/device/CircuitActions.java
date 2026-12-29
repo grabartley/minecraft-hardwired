@@ -1,6 +1,5 @@
 package com.grahambartley.hardwired.device;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.CircuitBoardBlockEntity;
 import com.grahambartley.hardwired.circuit.Design;
@@ -8,6 +7,7 @@ import com.grahambartley.hardwired.circuit.DesignText;
 import com.grahambartley.hardwired.circuit.Refusal;
 import com.grahambartley.hardwired.circuit.Validator;
 import com.grahambartley.hardwired.config.CircuitSettings;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.network.CircuitActionPayload;
 import com.grahambartley.hardwired.network.CircuitResultPayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
@@ -150,7 +150,7 @@ public final class CircuitActions {
   }
 
   private static CircuitSettings settings() {
-    return Hardwired.SERVER_CONFIG.circuit();
+    return HardwiredConfig.current().circuit();
   }
 
   private static void accept(

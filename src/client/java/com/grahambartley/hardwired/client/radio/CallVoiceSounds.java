@@ -1,10 +1,11 @@
 package com.grahambartley.hardwired.client.radio;
 
-import com.grahambartley.hardwired.config.ClientSettingsStore;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.network.CallVoicePayload;
 import com.grahambartley.hardwired.radio.RadioTone;
 import com.grahambartley.hardwired.radio.VoiceJitter;
 import com.grahambartley.hardwired.registry.ModSounds;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -73,7 +74,7 @@ public final class CallVoiceSounds {
   }
 
   private static void receive(MinecraftClient client, CallVoicePayload frame) {
-    if (!ClientSettingsStore.radio().hearVoiceCalls()) {
+    if (!ClientSettings.value(SoundSettings.HEAR_VOICE_CALLS)) {
       return;
     }
     BlockPos phone = frame.phone();
@@ -90,7 +91,8 @@ public final class CallVoiceSounds {
     Iterator<Map.Entry<BlockPos, Playing>> playing = PLAYING.entrySet().iterator();
     while (playing.hasNext()) {
       Map.Entry<BlockPos, Playing> entry = playing.next();
-      if (!VoiceFeed.onAir(entry.getKey()) || !ClientSettingsStore.radio().hearVoiceCalls()) {
+      if (!VoiceFeed.onAir(entry.getKey())
+          || !ClientSettings.value(SoundSettings.HEAR_VOICE_CALLS)) {
         stop(client, entry.getKey(), entry.getValue());
         playing.remove();
       }

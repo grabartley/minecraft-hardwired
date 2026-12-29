@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.power.CellRules;
 import com.grahambartley.hardwired.power.ChargeStore;
@@ -46,7 +46,7 @@ public abstract class FuelledSourceBlockEntity extends SourceBlockEntity impleme
 
   @Override
   public int capacity() {
-    return capacity.applyAsInt(Hardwired.SERVER_CONFIG.power());
+    return capacity.applyAsInt(HardwiredConfig.current().power());
   }
 
   @Override

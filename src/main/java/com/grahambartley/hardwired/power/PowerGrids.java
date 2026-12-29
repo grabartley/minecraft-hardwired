@@ -1,9 +1,9 @@
 package com.grahambartley.hardwired.power;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.MasterSwitchBlock;
 import com.grahambartley.hardwired.block.MasterSwitchBlockEntity;
 import com.grahambartley.hardwired.block.SourceBlockEntity;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.WireDevice;
@@ -200,7 +200,7 @@ public final class PowerGrids {
             plan,
             new BurnPlan.Away(awayFree, awayFuelled),
             load,
-            Hardwired.SERVER_CONFIG.power().burn());
+            HardwiredConfig.current().power().burn());
     for (int i = 0; i < running.size(); i++) {
       if (running.get(i) instanceof ChargeStore store) {
         store.burn(spent.burnFor(i));
@@ -259,7 +259,7 @@ public final class PowerGrids {
     network.keepFacts(
         pos ->
             !engine.isLoaded(BlockPos.fromLong(pos)) && network.touchedPositions().contains(pos));
-    PowerSettings settings = Hardwired.SERVER_CONFIG.power();
+    PowerSettings settings = HardwiredConfig.current().power();
     for (long key : network.touchedPositions()) {
       BlockPos pos = BlockPos.fromLong(key);
       if (!engine.isLoaded(pos)) {
