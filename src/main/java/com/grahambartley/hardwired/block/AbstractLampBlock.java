@@ -1,8 +1,8 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.DeviceCriterion;
 import com.grahambartley.hardwired.advancement.ModCriteria;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.DeviceStops;
 import com.grahambartley.hardwired.device.PanelAction;
@@ -81,7 +81,7 @@ public abstract class AbstractLampBlock extends Block
   public int load(ServerWorld world, BlockPos pos, BlockState state) {
     WireEngine engine = WireEngine.of(world);
     return cells(pos, state).stream().anyMatch(engine::isOn)
-        ? ratedLoad(Hardwired.SERVER_CONFIG.power())
+        ? ratedLoad(HardwiredConfig.current().power())
         : 0;
   }
 
@@ -205,7 +205,7 @@ public abstract class AbstractLampBlock extends Block
   @Override
   protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
     if (random.nextFloat()
-        < CopperCare.ageChance(Hardwired.SERVER_CONFIG.lamp().ageRateMultiplierPercent())) {
+        < CopperCare.ageChance(HardwiredConfig.current().lamp().ageRateMultiplierPercent())) {
       int age = state.get(AGE) + 1;
       update(world, pos, state.with(AGE, age));
       if (age == MAX_AGE) {

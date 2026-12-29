@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.power;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.network.HumLevelPayload;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
@@ -32,7 +32,7 @@ public final class HumView {
     if (server.getTicks() % INTERVAL != 0) {
       return;
     }
-    int range = Hardwired.SERVER_CONFIG.power().hum().humRange();
+    int range = HardwiredConfig.current().power().hum().humRange();
     for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
       int load = loadNear(player, range);
       Integer last = SENT.put(player.getUuid(), load);

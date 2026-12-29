@@ -6,9 +6,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-class ConfigIntSliderTest {
+class VolumeSliderTest {
 
-  private static final ConfigIntSlider.Scale PERCENT = new ConfigIntSlider.Scale(0, 500);
+  private static final VolumeSlider.Scale PERCENT = new VolumeSlider.Scale(0, 500);
 
   @ParameterizedTest(name = "{0} sits at {1} of the track")
   @CsvSource({"0, 0", "250, 0.5", "500, 1", "-50, 0", "900, 1"})
@@ -28,7 +28,7 @@ class ConfigIntSliderTest {
   @CsvSource({"4", "32", "77", "128"})
   @DisplayName("a value survives the trip to the track and back")
   void roundTrips(final double value) {
-    final ConfigIntSlider.Scale range = new ConfigIntSlider.Scale(4, 128);
+    final VolumeSlider.Scale range = new VolumeSlider.Scale(4, 128);
     assertEquals(value, range.valueAt(range.fractionOf(value)), 1e-9);
   }
 }

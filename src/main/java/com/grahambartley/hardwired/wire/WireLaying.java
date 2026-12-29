@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.wire;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.item.WireItem;
 import com.grahambartley.hardwired.registry.ModItems;
 import java.util.List;
@@ -42,7 +42,7 @@ public final class WireLaying {
           || !WireRules.accepts(world, face.pos(), face.side())) {
         continue;
       }
-      if (engine.grid().sizeAfterAdding(cell) > Hardwired.SERVER_CONFIG.wire().maxNetworkSize()) {
+      if (engine.grid().sizeAfterAdding(cell) > HardwiredConfig.current().wire().maxNetworkSize()) {
         player.sendMessage(Text.translatable("message.hardwired.network_full"), true);
         break;
       }

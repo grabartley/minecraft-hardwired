@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.power.CellRules;
 import com.grahambartley.hardwired.registry.ModBlockEntities;
@@ -22,7 +22,7 @@ public final class RedstoneGeneratorBlockEntity extends FuelledSourceBlockEntity
   }
 
   private int worth(ItemStack stack) {
-    int dust = Hardwired.SERVER_CONFIG.power().dustCharge();
+    int dust = HardwiredConfig.current().power().dustCharge();
     if (stack.isOf(Items.REDSTONE)) {
       return CellRules.worth(dust, false);
     }

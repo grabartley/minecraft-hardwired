@@ -1,6 +1,7 @@
 package com.grahambartley.hardwired.client.glow;
 
-import com.grahambartley.hardwired.config.ClientSettingsStore;
+import com.grahambartley.hardwired.config.DisplaySettings;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -34,7 +35,7 @@ public final class GlowRenderer {
 
   private static void render(WorldRenderContext context) {
     ClientWorld world = context.world();
-    if (world == null || !ClientSettingsStore.get().colouredLight()) {
+    if (world == null || !ClientSettings.value(DisplaySettings.COLOURED_LIGHT)) {
       return;
     }
     Vec3d camera = context.camera().getPos();

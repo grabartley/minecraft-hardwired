@@ -3,9 +3,11 @@ package com.grahambartley.hardwired.client.power;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.grahambartley.hardwired.MinecraftBootstrap;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerLoads;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import com.grahambartley.shared.config.api.ConfigValues;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.block.Block;
@@ -17,6 +19,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @ExtendWith(MinecraftBootstrap.class)
 class PowerTooltipTest {
+
+  private static final PowerSettings DEFAULTS =
+      HardwiredConfig.from(ConfigValues.defaults(HardwiredConfig.SPEC)).power();
 
   private static final String GIVES = "tooltip.hardwired.gives_power";
   private static final String DRAWS = "tooltip.hardwired.draws_power";
@@ -45,16 +50,13 @@ class PowerTooltipTest {
   @MethodSource("labels")
   void everyPowerBlockSaysItsNumber(Block block, String key, int amount) {
     assertEquals(
-        Optional.of(new PowerTooltip.Label(key, amount)),
-        PowerTooltip.Label.of(block, PowerSettings.DEFAULTS));
+        Optional.of(new PowerTooltip.Label(key, amount)), PowerTooltip.Label.of(block, DEFAULTS));
   }
 
   @Test
   void aBlockWithNoLoadSaysNothing() {
-    assertEquals(
-        Optional.empty(), PowerTooltip.Label.of(ModBlocks.WALL_SWITCH, PowerSettings.DEFAULTS));
-    assertEquals(
-        Optional.empty(), PowerTooltip.Label.of(ModBlocks.MASTER_SWITCH, PowerSettings.DEFAULTS));
+    assertEquals(Optional.empty(), PowerTooltip.Label.of(ModBlocks.WALL_SWITCH, DEFAULTS));
+    assertEquals(Optional.empty(), PowerTooltip.Label.of(ModBlocks.MASTER_SWITCH, DEFAULTS));
   }
 
   @Test
@@ -63,6 +65,8 @@ class PowerTooltipTest {
         Optional.of(new PowerTooltip.Label(DRAWS, 9)),
         PowerTooltip.Label.of(
             ModBlocks.ALARM,
-            PowerSettings.DEFAULTS.withLoads(PowerLoads.DEFAULTS.withAlarmLoad(9))));
+            HardwiredConfig.from(
+                    ConfigValues.defaults(HardwiredConfig.SPEC).with(PowerLoads.ALARM_LOAD, 9))
+                .power()));
   }
 }

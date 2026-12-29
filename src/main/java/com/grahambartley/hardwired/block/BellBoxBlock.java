@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.AnimatedDevice;
 import com.grahambartley.hardwired.phone.Call;
@@ -68,7 +68,7 @@ public final class BellBoxBlock extends MountedDeviceBlock
         call.map(ring -> RingCadence.strikePitch(ring.ringingFor(now), ring.isPartyLine()))
             .orElse(0F);
     if (strike > 0F) {
-      float volume = Hardwired.SERVER_CONFIG.phone().bellBoxHearing() / BLOCKS_PER_VOLUME;
+      float volume = HardwiredConfig.current().phone().bellBoxHearing() / BLOCKS_PER_VOLUME;
       world.playSound(null, pos, ModSounds.TELEPHONE_BELL, SoundCategory.BLOCKS, volume, strike);
     }
     world.scheduleBlockTick(pos, this, 1);

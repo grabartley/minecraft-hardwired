@@ -7,7 +7,6 @@ import com.grahambartley.hardwired.block.LargeLiftFloorBlock;
 import com.grahambartley.hardwired.block.LiftFloorBlock;
 import com.grahambartley.hardwired.block.LiftFloorBlockEntity;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
-import com.grahambartley.hardwired.config.LiftSettings;
 import com.grahambartley.hardwired.lift.LiftActions;
 import com.grahambartley.hardwired.lift.LiftCarEntity;
 import com.grahambartley.hardwired.lift.LiftCorner;
@@ -40,7 +39,7 @@ final class LiftGameSupport {
   static final String BURN_BATCH = "lift_burn";
   static final String BATCH = "lift";
   static final int STRONG_CELL = 64;
-  static final LiftSettings TEST_PACE = new LiftSettings(6);
+  static final int TEST_PACE = 6;
 
   static final String SHAFT = "hardwired:shaft";
   static final int FLOOR_Y = -1;

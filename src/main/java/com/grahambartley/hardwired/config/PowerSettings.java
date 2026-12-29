@@ -1,6 +1,7 @@
 package com.grahambartley.hardwired.config;
 
-import com.google.gson.JsonObject;
+import com.grahambartley.shared.config.api.ConfigValues;
+import com.grahambartley.shared.config.api.Setting;
 
 public record PowerSettings(
     int cellCapacity,
@@ -12,113 +13,24 @@ public record PowerSettings(
     PowerLoads loads,
     HumSettings hum) {
 
-  public static final int CELL_CAPACITY_MIN = 100;
-  public static final int CELL_CAPACITY_MAX = 100000;
-  public static final int GENERATOR_CAPACITY_MIN = 100;
-  public static final int GENERATOR_CAPACITY_MAX = 100000;
-  public static final int DUST_CHARGE_MIN = 1;
-  public static final int DUST_CHARGE_MAX = 1000;
-  public static final int LIGHTNING_CHARGE_MIN = 0;
-  public static final int LIGHTNING_CHARGE_MAX = 100000;
+  public static final Setting<Integer> CELL_CAPACITY =
+      Setting.integer("cellcapacity", 1000, 100, 100000).jsonKey("cellCapacity");
+  public static final Setting<Integer> GENERATOR_CAPACITY =
+      Setting.integer("generatorcapacity", 4000, 100, 100000).jsonKey("generatorCapacity");
+  public static final Setting<Integer> DUST_CHARGE =
+      Setting.integer("cellchargeperdust", 10, 1, 1000).jsonKey("dustCharge");
+  public static final Setting<Integer> LIGHTNING_CHARGE =
+      Setting.integer("lightningcharge", 500, 0, 100000).jsonKey("lightningCharge");
 
-  public static final PowerSettings DEFAULTS =
-      new PowerSettings(
-          1000,
-          4000,
-          10,
-          500,
-          BurnRates.DEFAULTS,
-          PowerRatings.DEFAULTS,
-          PowerLoads.DEFAULTS,
-          HumSettings.DEFAULTS);
-
-  static final String KEY_CELL_CAPACITY = "cellCapacity";
-  static final String KEY_GENERATOR_CAPACITY = "generatorCapacity";
-  static final String KEY_DUST_CHARGE = "dustCharge";
-  static final String KEY_LIGHTNING_CHARGE = "lightningCharge";
-
-  public PowerSettings {
-    cellCapacity = ConfigBounds.clamp(cellCapacity, CELL_CAPACITY_MIN, CELL_CAPACITY_MAX);
-    generatorCapacity =
-        ConfigBounds.clamp(generatorCapacity, GENERATOR_CAPACITY_MIN, GENERATOR_CAPACITY_MAX);
-    dustCharge = ConfigBounds.clamp(dustCharge, DUST_CHARGE_MIN, DUST_CHARGE_MAX);
-    lightningCharge =
-        ConfigBounds.clamp(lightningCharge, LIGHTNING_CHARGE_MIN, LIGHTNING_CHARGE_MAX);
-    burn = burn == null ? BurnRates.DEFAULTS : burn;
-    ratings = ratings == null ? PowerRatings.DEFAULTS : ratings;
-    loads = loads == null ? PowerLoads.DEFAULTS : loads;
-    hum = hum == null ? HumSettings.DEFAULTS : hum;
-  }
-
-  public PowerSettings withCellCapacity(final int value) {
+  static PowerSettings from(final ConfigValues values) {
     return new PowerSettings(
-        value, generatorCapacity, dustCharge, lightningCharge, burn, ratings, loads, hum);
-  }
-
-  public PowerSettings withGeneratorCapacity(final int value) {
-    return new PowerSettings(
-        cellCapacity, value, dustCharge, lightningCharge, burn, ratings, loads, hum);
-  }
-
-  public PowerSettings withDustCharge(final int value) {
-    return new PowerSettings(
-        cellCapacity, generatorCapacity, value, lightningCharge, burn, ratings, loads, hum);
-  }
-
-  public PowerSettings withLightningCharge(final int value) {
-    return new PowerSettings(
-        cellCapacity, generatorCapacity, dustCharge, value, burn, ratings, loads, hum);
-  }
-
-  public PowerSettings withBurn(final BurnRates value) {
-    return new PowerSettings(
-        cellCapacity, generatorCapacity, dustCharge, lightningCharge, value, ratings, loads, hum);
-  }
-
-  public PowerSettings withRatings(final PowerRatings value) {
-    return new PowerSettings(
-        cellCapacity, generatorCapacity, dustCharge, lightningCharge, burn, value, loads, hum);
-  }
-
-  public PowerSettings withLoads(final PowerLoads value) {
-    return new PowerSettings(
-        cellCapacity, generatorCapacity, dustCharge, lightningCharge, burn, ratings, value, hum);
-  }
-
-  public PowerSettings withHum(final HumSettings value) {
-    return new PowerSettings(
-        cellCapacity, generatorCapacity, dustCharge, lightningCharge, burn, ratings, loads, value);
-  }
-
-  static PowerSettings fromJson(final ConfigJsonFields fields) {
-    return new PowerSettings(
-        fields.readInt(
-            KEY_CELL_CAPACITY, DEFAULTS.cellCapacity, CELL_CAPACITY_MIN, CELL_CAPACITY_MAX),
-        fields.readInt(
-            KEY_GENERATOR_CAPACITY,
-            DEFAULTS.generatorCapacity,
-            GENERATOR_CAPACITY_MIN,
-            GENERATOR_CAPACITY_MAX),
-        fields.readInt(KEY_DUST_CHARGE, DEFAULTS.dustCharge, DUST_CHARGE_MIN, DUST_CHARGE_MAX),
-        fields.readInt(
-            KEY_LIGHTNING_CHARGE,
-            DEFAULTS.lightningCharge,
-            LIGHTNING_CHARGE_MIN,
-            LIGHTNING_CHARGE_MAX),
-        BurnRates.fromJson(fields),
-        PowerRatings.fromJson(fields),
-        PowerLoads.fromJson(fields),
-        HumSettings.fromJson(fields));
-  }
-
-  void writeJson(final JsonObject root) {
-    root.addProperty(KEY_CELL_CAPACITY, cellCapacity);
-    root.addProperty(KEY_GENERATOR_CAPACITY, generatorCapacity);
-    root.addProperty(KEY_DUST_CHARGE, dustCharge);
-    root.addProperty(KEY_LIGHTNING_CHARGE, lightningCharge);
-    burn.writeJson(root);
-    ratings.writeJson(root);
-    loads.writeJson(root);
-    hum.writeJson(root);
+        values.get(CELL_CAPACITY),
+        values.get(GENERATOR_CAPACITY),
+        values.get(DUST_CHARGE),
+        values.get(LIGHTNING_CHARGE),
+        BurnRates.from(values),
+        PowerRatings.from(values),
+        PowerLoads.from(values),
+        HumSettings.from(values));
   }
 }

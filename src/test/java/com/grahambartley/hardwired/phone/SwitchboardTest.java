@@ -3,7 +3,6 @@ package com.grahambartley.hardwired.phone;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.grahambartley.hardwired.config.PhoneSettings;
 import com.grahambartley.hardwired.wire.TripDetector;
 import java.util.Collection;
 import java.util.List;
@@ -18,6 +17,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SwitchboardTest {
+
+  private static final long LONGEST_RING_TICKS = 300 * 20L;
 
   private static final long CALLER = 1L;
   private static final long PHONE = 2L;
@@ -75,10 +76,9 @@ class SwitchboardTest {
   void theRingPatternNeverTripsANetwork(boolean party) {
     Call call = call(party ? List.of(PHONE, OTHER_PHONE) : List.of(PHONE));
     TripDetector detector = new TripDetector();
-    long ringTicks = PhoneSettings.RING_SECONDS_MAX * 20L;
     boolean[] last = {false};
     boolean tripped =
-        LongStream.range(0, ringTicks)
+        LongStream.range(0, LONGEST_RING_TICKS)
             .anyMatch(
                 tick -> {
                   boolean on =

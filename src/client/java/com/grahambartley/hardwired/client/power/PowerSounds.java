@@ -1,13 +1,14 @@
 package com.grahambartley.hardwired.client.power;
 
 import com.grahambartley.hardwired.block.SourceBlockEntity;
-import com.grahambartley.hardwired.config.ClientSettingsStore;
 import com.grahambartley.hardwired.config.PowerSettings;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
 import com.grahambartley.hardwired.network.HumLevelPayload;
 import com.grahambartley.hardwired.power.PowerDials;
 import com.grahambartley.hardwired.power.SourceKind;
 import com.grahambartley.hardwired.registry.ModSounds;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -189,7 +190,7 @@ public final class PowerSounds {
         humLoad,
         power.hum().humStartLoad(),
         power.hum().humFullLoad(),
-        ClientSettingsStore.radio().electricHumPercent());
+        ClientSettings.value(SoundSettings.ELECTRIC_HUM));
   }
 
   private static void keepHumming(MinecraftClient client) {

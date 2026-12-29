@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.ElectronicsDriver;
@@ -48,7 +48,7 @@ public final class SpeakerBlock extends TableDeviceBlock {
   public int load(ServerWorld world, BlockPos pos, BlockState state) {
     return WireEngine.of(world).allOnNetwork(pos, RadioBlockEntity.class).stream()
             .anyMatch(RadioBlockEntity::isOn)
-        ? ratedLoad(Hardwired.SERVER_CONFIG.power())
+        ? ratedLoad(HardwiredConfig.current().power())
         : 0;
   }
 

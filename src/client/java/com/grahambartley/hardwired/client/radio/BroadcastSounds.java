@@ -1,8 +1,8 @@
 package com.grahambartley.hardwired.client.radio;
 
 import com.grahambartley.hardwired.block.SoundingBlockEntity;
-import com.grahambartley.hardwired.config.ClientSettingsStore;
 import com.grahambartley.hardwired.config.RadioSettings;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.network.VoiceFramePayload;
@@ -10,6 +10,7 @@ import com.grahambartley.hardwired.radio.RadioTone;
 import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.SongClock;
 import com.grahambartley.hardwired.radio.StreamPicker;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -104,7 +105,7 @@ public final class BroadcastSounds {
     ClientPlayNetworking.registerGlobalReceiver(
         VoiceFramePayload.ID,
         (payload, context) -> {
-          if (ClientSettingsStore.radio().hearVoiceBroadcasts()) {
+          if (ClientSettings.value(SoundSettings.HEAR_VOICE_BROADCASTS)) {
             VoiceFeed.receive(payload.desk(), payload.adpcm());
           }
         });

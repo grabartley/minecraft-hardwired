@@ -2,11 +2,16 @@ package com.grahambartley.hardwired.radio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
+import com.grahambartley.shared.config.api.ConfigValues;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class SignalTest {
+
+  private static final RadioSettings DEFAULTS =
+      HardwiredConfig.from(ConfigValues.defaults(HardwiredConfig.SPEC)).radio();
 
   private static final double EPSILON = 1e-9;
 
@@ -25,7 +30,7 @@ class SignalTest {
   @ParameterizedTest(name = "default settings at {0} layers give {1}")
   @CsvSource({"15,1", "20,1", "70,0.5", "120,0", "200,0"})
   void buildingsAreFreeAndDeepRockFades(double depth, double expected) {
-    assertEquals(expected, Signal.strength(0, 100, depth, 0, RadioSettings.DEFAULTS), EPSILON);
+    assertEquals(expected, Signal.strength(0, 100, depth, 0, DEFAULTS), EPSILON);
   }
 
   @ParameterizedTest(name = "{0} steps off gives {1}")
@@ -45,8 +50,7 @@ class SignalTest {
   })
   void strengthMultipliesAllThreeCuts(
       double distance, int reach, double depth, int steps, double expected) {
-    assertEquals(
-        expected, Signal.strength(distance, reach, depth, steps, RadioSettings.DEFAULTS), EPSILON);
+    assertEquals(expected, Signal.strength(distance, reach, depth, steps, DEFAULTS), EPSILON);
   }
 
   @ParameterizedTest(name = "{0} shows {1}")

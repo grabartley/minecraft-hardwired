@@ -2,11 +2,16 @@ package com.grahambartley.hardwired.radio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
+import com.grahambartley.shared.config.api.ConfigValues;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class TowerColumnTest {
+
+  private static final RadioSettings DEFAULTS =
+      HardwiredConfig.from(ConfigValues.defaults(HardwiredConfig.SPEC)).radio();
 
   private static TowerColumn read(String column, int y) {
     return TowerColumn.read(
@@ -38,12 +43,12 @@ class TowerColumnTest {
   @ParameterizedTest(name = "{0} masts, capped {1}: stands {2}")
   @CsvSource({"5,true,true", "4,true,false", "5,false,false", "32,true,true"})
   void aTowerNeedsItsHeightAndItsRod(int masts, boolean capped, boolean stands) {
-    assertEquals(stands, new TowerColumn(0, masts, capped).stands(RadioSettings.DEFAULTS));
+    assertEquals(stands, new TowerColumn(0, masts, capped).stands(DEFAULTS));
   }
 
   @ParameterizedTest(name = "{0} masts reach {1}")
   @CsvSource({"5,224", "32,1088", "40,1088"})
   void reachGrowsWithMastsUpToTheLimit(int masts, int reach) {
-    assertEquals(reach, new TowerColumn(0, masts, true).reach(RadioSettings.DEFAULTS));
+    assertEquals(reach, new TowerColumn(0, masts, true).reach(DEFAULTS));
   }
 }

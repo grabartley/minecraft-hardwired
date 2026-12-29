@@ -6,7 +6,6 @@
 		"AbstractBlockStateMixin",
 		"DispenserBlockMixin",
 		"EntityMixin",
-		"LevelStorageMixin",
 		"LightningRodBlockMixin",
 		"PistonBlockMixin",
 		"PlayerManagerMixin",

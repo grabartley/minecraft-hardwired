@@ -1,6 +1,5 @@
 package com.grahambartley.hardwired.gametest;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.AbstractLampBlock;
 import com.grahambartley.hardwired.block.ControlPanelBlockEntity;
 import com.grahambartley.hardwired.block.DuskClock;
@@ -15,11 +14,8 @@ import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.light.Glow;
 import com.grahambartley.hardwired.network.JunctionSetPayload;
 import com.grahambartley.hardwired.network.PanelActionPayload;
-import com.grahambartley.hardwired.network.ServerConfigPayloads.EditServerConfigC2SPayload;
-import com.grahambartley.hardwired.network.ServerConfigPayloads.SyncServerConfigS2CPayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModComponents;
-import com.grahambartley.hardwired.server.ServerConfigService;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.LampLook;
 import com.grahambartley.hardwired.wire.WireCell;
@@ -34,8 +30,6 @@ import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.WallMountedBlock;
@@ -45,7 +39,6 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -162,7 +155,7 @@ public class DeviceGameTest implements FabricGameTest {
     context.useBlock(at(2, 2));
     context.expectBlockProperty(at(2, 2), MountedDeviceBlock.POWERED, true);
     context.waitAndRun(
-        Hardwired.SERVER_CONFIG.device().buttonHoldTicks() + 2,
+        HardwiredConfig.current().device().buttonHoldTicks() + 2,
         () -> {
           context.expectBlockProperty(at(2, 2), MountedDeviceBlock.POWERED, false);
           context.complete();
@@ -392,24 +385,14 @@ public class DeviceGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH)
-  public void onlyOperatorsEditSettings(TestContext context) {
-    MinecraftServer server = context.getWorld().getServer();
-    ServerPlayerEntity player = playerAt(context, at(2, 3));
-    ServerPlayerEntity operator = TestPlayers.join(context, TestPlayerSpec.at(at(3, 3)).operator());
-    context.assertFalse(ServerConfigService.canEdit(player, server), "a player may not edit");
-    context.assertTrue(ServerConfigService.canEdit(operator, server), "an operator may edit");
-    TestPlayers.finish(context, player, operator);
-  }
-
-  @GameTest(templateName = BENCH)
   public void theConfigCommandChangesASetting(TestContext context) {
     var server = context.getWorld().getServer();
-    int before = Hardwired.SERVER_CONFIG.device().buttonHoldTicks();
+    int before = HardwiredConfig.current().device().buttonHoldTicks();
     server
         .getCommandManager()
         .executeWithPrefix(server.getCommandSource(), "hardwired config buttonholdticks 33");
     context.assertTrue(
-        Hardwired.SERVER_CONFIG.device().buttonHoldTicks() == 33, "the command must apply");
+        HardwiredConfig.current().device().buttonHoldTicks() == 33, "the command must apply");
     server
         .getCommandManager()
         .executeWithPrefix(server.getCommandSource(), "hardwired config buttonholdticks " + before);
@@ -418,7 +401,7 @@ public class DeviceGameTest implements FabricGameTest {
 
   @GameTest(templateName = BENCH)
   public void theConfigCommandRefusesATowerMinimumAboveTheMaximum(TestContext context) {
-    var before = Hardwired.SERVER_CONFIG;
+    var before = HardwiredConfig.current();
     ServerPlayerEntity operator =
         TestPlayers.join(context, TestPlayerSpec.at(new BlockPos(1, 2, 1)).operator());
     try {
@@ -427,7 +410,7 @@ public class DeviceGameTest implements FabricGameTest {
       ClientActions.command(operator, "hardwired config towerminmasts " + (max + 1));
       ClientActions.command(operator, "hardwired config towermaxmasts " + (min - 1));
       context.assertTrue(
-          Hardwired.SERVER_CONFIG.equals(before), "a tower minimum above the maximum is refused");
+          HardwiredConfig.current().equals(before), "a tower minimum above the maximum is refused");
       context.assertTrue(
           ReceivedPackets.chatKeys(operator).stream()
                   .filter("config.hardwired.refused.towermasts"::equals)
@@ -435,49 +418,6 @@ public class DeviceGameTest implements FabricGameTest {
               == 2,
           "both refusals say why: " + ReceivedPackets.chatKeys(operator));
     } finally {
-      ServerConfigService.update(context.getWorld().getServer(), before);
-      TestPlayers.leave(operator);
-    }
-    context.complete();
-  }
-
-  @GameTest(templateName = BENCH)
-  public void theServerRefusesASettingsScreenEditWithTheTowerMinimumAboveTheMaximum(
-      TestContext context) {
-    var before = Hardwired.SERVER_CONFIG;
-    ServerPlayerEntity operator =
-        TestPlayers.join(context, TestPlayerSpec.at(new BlockPos(1, 2, 1)).operator());
-    int syncsBefore = ReceivedPackets.payloads(operator, SyncServerConfigS2CPayload.class).size();
-    HardwiredConfig refused =
-        before.withRadio(before.radio().withTowerMinMasts(before.radio().towerMaxMasts() + 1));
-    ServerConfigService.edit(
-        new EditServerConfigC2SPayload(refused),
-        new ServerPlayNetworking.Context() {
-          @Override
-          public MinecraftServer server() {
-            return context.getWorld().getServer();
-          }
-
-          @Override
-          public ServerPlayerEntity player() {
-            return operator;
-          }
-
-          @Override
-          public PacketSender responseSender() {
-            return ServerPlayNetworking.getSender(operator);
-          }
-        });
-    try {
-      context.assertTrue(Hardwired.SERVER_CONFIG.equals(before), "the refused edit is not saved");
-      context.assertTrue(
-          ReceivedPackets.chatKeys(operator).contains("config.hardwired.refused.towermasts"),
-          "the operator is told why: " + ReceivedPackets.chatKeys(operator));
-      context.assertTrue(
-          ReceivedPackets.payloads(operator, SyncServerConfigS2CPayload.class).size() > syncsBefore,
-          "the operator's screen is put back in step");
-    } finally {
-      ServerConfigService.update(context.getWorld().getServer(), before);
       TestPlayers.leave(operator);
     }
     context.complete();

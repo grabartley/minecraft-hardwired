@@ -1,6 +1,5 @@
 package com.grahambartley.hardwired.gametest;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.AbstractLampBlock;
 import com.grahambartley.hardwired.block.FuelledSourceBlock;
 import com.grahambartley.hardwired.block.MasterSwitchBlock;
@@ -10,7 +9,7 @@ import com.grahambartley.hardwired.block.RedstoneGeneratorBlockEntity;
 import com.grahambartley.hardwired.block.SourceBlockEntity;
 import com.grahambartley.hardwired.config.BurnRates;
 import com.grahambartley.hardwired.config.HardwiredConfig;
-import com.grahambartley.hardwired.config.PowerSettings;
+import com.grahambartley.hardwired.config.PowerLoads;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.network.DeviceInspectPayload;
 import com.grahambartley.hardwired.network.DeviceInspectResultPayload;
@@ -57,7 +56,6 @@ public class PowerGridGameTest implements FabricGameTest {
   private static final int HOLD = GridRule.MIN_DARK_TICKS + SETTLE;
   private static final int FULL = 15;
   private static final String DRAIN_BATCH = "power_drain";
-  private static HardwiredConfig savedConfig;
   private static final BlockPos CELL = at(1, 1);
   private static final BlockPos SECOND_CELL = at(2, 1);
   private static final BlockPos SWITCH = at(3, 1);
@@ -153,22 +151,14 @@ public class PowerGridGameTest implements FabricGameTest {
 
   @BeforeBatch(batchId = DRAIN_BATCH)
   public void drainFast(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    PowerSettings power = savedConfig.power();
-    Hardwired.SERVER_CONFIG =
-        savedConfig.withPower(
-            power
-                .withLoads(power.loads().withLampLoad(power.ratings().cellRating()))
-                .withBurn(
-                    new BurnRates(
-                        BurnRates.CHARGE_PER_LOAD_MINUTE_MAX,
-                        power.burn().generatorChargePerLoadMinute(),
-                        power.burn().spareChargePerLoadMinute())));
+    TestSettings.use(
+        world, PowerLoads.LAMP_LOAD, HardwiredConfig.current().power().ratings().cellRating());
+    TestSettings.use(world, BurnRates.CELL_CHARGE_PER_LOAD_MINUTE, BurnRates.MOST);
   }
 
   @AfterBatch(batchId = DRAIN_BATCH)
   public void restoreDrain(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = BENCH, batchId = DRAIN_BATCH, tickLimit = 100)

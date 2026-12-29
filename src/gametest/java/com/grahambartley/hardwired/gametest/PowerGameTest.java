@@ -47,7 +47,6 @@ public class PowerGameTest implements FabricGameTest {
   private static final int FLOOR_Y = -1;
   private static final int NOON = 6000;
   private static final int MIDNIGHT = 18000;
-  private static final int FAST_SOLAR = 600;
   private static final int SETTLE_TICKS = 4;
   private static final int SOLAR_TICKS = 100;
   private static final int LIGHTNING_TICKS = 12;
@@ -56,8 +55,6 @@ public class PowerGameTest implements FabricGameTest {
   private static final Identifier CHARGED_UP = id("charged_up");
   private static final Identifier SUN_POWER = id("sun_power");
   private static final Identifier CAUGHT_LIGHTNING = id("caught_lightning");
-
-  private static HardwiredConfig savedConfig;
 
   private static Identifier id(String path) {
     return Identifier.of(Hardwired.MOD_ID, path);
@@ -96,7 +93,7 @@ public class PowerGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void aHeldStackFillsAsManyAsFitAndKeepsTheRest(TestContext context) {
     RedstoneCellBlockEntity cell = cell(context);
-    int dustCharge = Hardwired.SERVER_CONFIG.power().dustCharge();
+    int dustCharge = HardwiredConfig.current().power().dustCharge();
     cell.setCharge(cell.capacity() - 3 * dustCharge - 1);
     int before = cell.charge();
     ServerPlayerEntity player = playerBeside(context, 0);
@@ -114,7 +111,7 @@ public class PowerGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH)
   public void twoPlayersFillingOneCellInOneTickConserveDust(TestContext context) {
     RedstoneCellBlockEntity cell = cell(context);
-    int dustCharge = Hardwired.SERVER_CONFIG.power().dustCharge();
+    int dustCharge = HardwiredConfig.current().power().dustCharge();
     int capacity = cell.capacity();
     cell.setCharge(capacity - dustCharge - 1);
     int before = cell.charge();
@@ -152,7 +149,7 @@ public class PowerGameTest implements FabricGameTest {
     TestPlayerItems.hold(player, new ItemStack(Items.REDSTONE_BLOCK, 1), ItemStack.EMPTY);
     ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertTrue(
-        cell.charge() == 9 * Hardwired.SERVER_CONFIG.power().dustCharge(),
+        cell.charge() == 9 * HardwiredConfig.current().power().dustCharge(),
         "wrong charge " + cell.charge());
     context.assertTrue(player.getMainHandStack().isEmpty(), "the block must be used");
     context.assertTrue(
@@ -243,7 +240,7 @@ public class PowerGameTest implements FabricGameTest {
               LIGHTNING_TICKS * 4,
               () -> {
                 context.assertTrue(
-                    cell.charge() == Hardwired.SERVER_CONFIG.power().lightningCharge(),
+                    cell.charge() == HardwiredConfig.current().power().lightningCharge(),
                     "one strike must fill once, got " + cell.charge());
                 context.assertTrue(
                     TestAdvancements.hasEarned(player, CAUGHT_LIGHTNING), "a strike must earn it");
@@ -278,10 +275,9 @@ public class PowerGameTest implements FabricGameTest {
   private void pinTime(ServerWorld world, int time) {
     world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, world.getServer());
     world.setTimeOfDay(time);
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig.withPower(
-            savedConfig.power().withBurn(new BurnRates(FAST_SOLAR, FAST_SOLAR, FAST_SOLAR)));
+    TestSettings.use(world, BurnRates.CELL_CHARGE_PER_LOAD_MINUTE, BurnRates.MOST);
+    TestSettings.use(world, BurnRates.GENERATOR_CHARGE_PER_LOAD_MINUTE, BurnRates.MOST);
+    TestSettings.use(world, BurnRates.SPARE_CHARGE_PER_LOAD_MINUTE, BurnRates.MOST);
   }
 
   @AfterBatch(batchId = DAY_BATCH)
@@ -296,7 +292,7 @@ public class PowerGameTest implements FabricGameTest {
 
   private void releaseTime(ServerWorld world) {
     world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(true, world.getServer());
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   private static void assertSolar(TestContext context, RedstoneCellBlockEntity cell, boolean day) {

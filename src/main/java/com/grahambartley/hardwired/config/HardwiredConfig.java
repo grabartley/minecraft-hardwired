@@ -1,20 +1,12 @@
 package com.grahambartley.hardwired.config;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.time.Instant;
-import java.time.format.DateTimeFormatter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.shared.config.api.CommandLayout;
+import com.grahambartley.shared.config.api.ConfigSection;
+import com.grahambartley.shared.config.api.ConfigSpec;
+import com.grahambartley.shared.config.api.ConfigValues;
+import com.grahambartley.shared.config.api.WorldSettings;
+import java.util.function.Supplier;
 
 public record HardwiredConfig(
     WireSettings wire,
@@ -27,167 +19,121 @@ public record HardwiredConfig(
     PhoneSettings phone,
     LineSettings line) {
 
-  private static final Logger LOGGER = LoggerFactory.getLogger(HardwiredConfig.class);
-  private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+  private static final String TOP_OF_FILE = "";
+  private static final String COMMAND_GROUP = "config";
 
-  public HardwiredConfig {
-    wire = wire == null ? WireSettings.DEFAULTS : wire;
-    lamp = lamp == null ? LampSettings.DEFAULTS : lamp;
-    device = device == null ? DeviceSettings.DEFAULTS : device;
-    power = power == null ? PowerSettings.DEFAULTS : power;
-    lift = lift == null ? LiftSettings.DEFAULTS : lift;
-    circuit = circuit == null ? CircuitSettings.DEFAULTS : circuit;
-    radio = radio == null ? RadioSettings.DEFAULTS : radio;
-    phone = phone == null ? PhoneSettings.DEFAULTS : phone;
-    line = line == null ? LineSettings.DEFAULTS : line;
+  public static final ConfigSpec SPEC =
+      ConfigSpec.builder(Hardwired.MOD_ID)
+          .add(
+              ConfigSection.client(
+                      "display",
+                      DisplaySettings.THROUGH_BLOCKS,
+                      DisplaySettings.ON_SURFACE,
+                      DisplaySettings.SHOW_MARKERS,
+                      DisplaySettings.COLOURED_LIGHT)
+                  .jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.client(
+                      "sound",
+                      SoundSettings.RADIO_NOISE,
+                      SoundSettings.ELECTRIC_HUM,
+                      SoundSettings.HEAR_VOICE_BROADCASTS,
+                      SoundSettings.HEAR_VOICE_CALLS,
+                      SoundSettings.MICROPHONE)
+                  .jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.world(
+                      "wire", WireSettings.VIEW_RANGE_BLOCKS, WireSettings.MAX_NETWORK_SIZE)
+                  .jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.world("lamps", LampSettings.AGE_RATE_MULTIPLIER_PERCENT)
+                  .jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.world(
+                      "devices",
+                      DeviceSettings.MOTION_SENSOR_RANGE_BLOCKS,
+                      DeviceSettings.BUTTON_HOLD_TICKS,
+                      DeviceSettings.INTERCOM_RANGE_BLOCKS)
+                  .jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.world(
+                      "power",
+                      PowerSettings.CELL_CAPACITY,
+                      PowerSettings.GENERATOR_CAPACITY,
+                      PowerSettings.DUST_CHARGE,
+                      PowerSettings.LIGHTNING_CHARGE,
+                      BurnRates.CELL_CHARGE_PER_LOAD_MINUTE,
+                      BurnRates.GENERATOR_CHARGE_PER_LOAD_MINUTE,
+                      BurnRates.SPARE_CHARGE_PER_LOAD_MINUTE,
+                      PowerRatings.CELL_RATING,
+                      PowerRatings.GENERATOR_RATING,
+                      PowerRatings.SOLAR_RATING,
+                      PowerRatings.DYNAMO_RATING,
+                      PowerLoads.LAMP_LOAD,
+                      PowerLoads.STREETLIGHT_LOAD,
+                      PowerLoads.LOGIC_LOAD,
+                      PowerLoads.VANILLA_LOAD,
+                      PowerLoads.RADIO_LOAD,
+                      PowerLoads.SPEAKER_LOAD,
+                      PowerLoads.INTERCOM_LOAD,
+                      PowerLoads.ALARM_LOAD,
+                      PowerLoads.BROADCAST_LOAD,
+                      PowerLoads.LIFT_LOAD,
+                      PowerLoads.TELEPHONE_LOAD,
+                      PowerLoads.EXCHANGE_LOAD,
+                      PowerLoads.BELL_BOX_LOAD,
+                      HumSettings.HUM_RANGE,
+                      HumSettings.HUM_START_LOAD,
+                      HumSettings.HUM_FULL_LOAD)
+                  .jsonKey(TOP_OF_FILE))
+          .add(ConfigSection.world("lift", LiftSettings.TICKS_PER_BLOCK).jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.world(
+                      "circuit", CircuitSettings.MAX_PARTS, CircuitSettings.PARTS_PER_REDSTONE)
+                  .jsonKey(TOP_OF_FILE))
+          .add(
+              ConfigSection.world(
+                      "radio",
+                      RadioSettings.TOWER_MIN_MASTS,
+                      RadioSettings.TOWER_MAX_MASTS,
+                      RadioSettings.TOWER_BASE_REACH,
+                      RadioSettings.TOWER_REACH_PER_MAST,
+                      RadioSettings.RADIO_HEARING,
+                      RadioSettings.SPEAKER_HEARING,
+                      RadioSettings.UNDERGROUND_FREE_DEPTH,
+                      RadioSettings.UNDERGROUND_LOSS_DEPTH,
+                      RadioSettings.VOICE_BROADCASTS,
+                      PhoneSettings.PHONE_RING_SECONDS,
+                      PhoneSettings.EXCHANGE_LINES,
+                      PhoneSettings.BELL_BOX_HEARING,
+                      PhoneSettings.VOICE_CALLS,
+                      LineSettings.POLE_SPAN_BLOCKS,
+                      LineSettings.SPAN_BLOCKS_PER_WIRE)
+                  .jsonKey(TOP_OF_FILE))
+          .clientFile("hardwired-client.json")
+          .commandGroup(COMMAND_GROUP)
+          .commandLayout(CommandLayout.KEYS)
+          .clientCommandGroup(COMMAND_GROUP)
+          .clientCommandLayout(CommandLayout.KEYS)
+          .build();
+
+  private static final Supplier<HardwiredConfig> CURRENT =
+      ConfigValues.derived(() -> WorldSettings.values(SPEC), HardwiredConfig::from);
+
+  public static HardwiredConfig current() {
+    return CURRENT.get();
   }
 
-  public static HardwiredConfig defaults() {
+  public static HardwiredConfig from(final ConfigValues values) {
     return new HardwiredConfig(
-        WireSettings.DEFAULTS,
-        LampSettings.DEFAULTS,
-        DeviceSettings.DEFAULTS,
-        PowerSettings.DEFAULTS,
-        LiftSettings.DEFAULTS,
-        CircuitSettings.DEFAULTS,
-        RadioSettings.DEFAULTS,
-        PhoneSettings.DEFAULTS,
-        LineSettings.DEFAULTS);
-  }
-
-  public HardwiredConfig withWire(final WireSettings value) {
-    return new HardwiredConfig(value, lamp, device, power, lift, circuit, radio, phone, line);
-  }
-
-  public HardwiredConfig withLamp(final LampSettings value) {
-    return new HardwiredConfig(wire, value, device, power, lift, circuit, radio, phone, line);
-  }
-
-  public HardwiredConfig withDevice(final DeviceSettings value) {
-    return new HardwiredConfig(wire, lamp, value, power, lift, circuit, radio, phone, line);
-  }
-
-  public HardwiredConfig withPower(final PowerSettings value) {
-    return new HardwiredConfig(wire, lamp, device, value, lift, circuit, radio, phone, line);
-  }
-
-  public HardwiredConfig withLift(final LiftSettings value) {
-    return new HardwiredConfig(wire, lamp, device, power, value, circuit, radio, phone, line);
-  }
-
-  public HardwiredConfig withCircuit(final CircuitSettings value) {
-    return new HardwiredConfig(wire, lamp, device, power, lift, value, radio, phone, line);
-  }
-
-  public HardwiredConfig withRadio(final RadioSettings value) {
-    return new HardwiredConfig(wire, lamp, device, power, lift, circuit, value, phone, line);
-  }
-
-  public HardwiredConfig withPhone(final PhoneSettings value) {
-    return new HardwiredConfig(wire, lamp, device, power, lift, circuit, radio, value, line);
-  }
-
-  public HardwiredConfig withLine(final LineSettings value) {
-    return new HardwiredConfig(wire, lamp, device, power, lift, circuit, radio, phone, value);
-  }
-
-  public static HardwiredConfig load(Path path) {
-    if (path == null || !Files.exists(path)) {
-      return defaults();
-    }
-    final String json;
-    try {
-      json = Files.readString(path, StandardCharsets.UTF_8);
-    } catch (IOException ex) {
-      LOGGER.warn(
-          "Failed to read Hardwired config at {}, using defaults: {}", path, ex.getMessage());
-      return defaults();
-    }
-    try {
-      final JsonElement root = JsonParser.parseString(json);
-      if (root.isJsonNull()) {
-        return defaults();
-      }
-      if (!root.isJsonObject()) {
-        throw new JsonParseException("top level is not a JSON object");
-      }
-      return fromJson(root.getAsJsonObject());
-    } catch (JsonParseException ex) {
-      backupBrokenFile(path);
-      LOGGER.warn(
-          "Malformed Hardwired config at {} backed up and defaults loaded: {}",
-          path,
-          ex.getMessage());
-      return defaults();
-    }
-  }
-
-  public static HardwiredConfig loadOrCreate(Path path) {
-    if (path != null && !Files.exists(path)) {
-      final HardwiredConfig defaults = defaults();
-      save(path, defaults);
-      return defaults;
-    }
-    return load(path);
-  }
-
-  public static boolean save(Path path, HardwiredConfig config) {
-    if (path == null || config == null) {
-      return false;
-    }
-    try {
-      Files.createDirectories(path.getParent());
-      final JsonObject root = toJson(config);
-      final Path tempFile = path.resolveSibling(path.getFileName().toString() + ".tmp");
-      Files.writeString(tempFile, GSON.toJson(root), StandardCharsets.UTF_8);
-      Files.move(
-          tempFile, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-      return true;
-    } catch (IOException ex) {
-      LOGGER.error("Failed to save Hardwired config at {}: {}", path, ex.getMessage());
-      return false;
-    }
-  }
-
-  static HardwiredConfig fromJson(JsonObject root) {
-    final ConfigJsonFields fields = new ConfigJsonFields(root);
-    return new HardwiredConfig(
-        WireSettings.fromJson(fields),
-        LampSettings.fromJson(fields),
-        DeviceSettings.fromJson(fields),
-        PowerSettings.fromJson(fields),
-        LiftSettings.fromJson(fields),
-        CircuitSettings.fromJson(fields),
-        RadioSettings.fromJson(fields),
-        PhoneSettings.fromJson(fields),
-        LineSettings.fromJson(fields));
-  }
-
-  static JsonObject toJson(HardwiredConfig config) {
-    final JsonObject root = new JsonObject();
-    config.wire.writeJson(root);
-    config.lamp.writeJson(root);
-    config.device.writeJson(root);
-    config.power.writeJson(root);
-    config.lift.writeJson(root);
-    config.circuit.writeJson(root);
-    config.radio.writeJson(root);
-    config.phone.writeJson(root);
-    config.line.writeJson(root);
-    return root;
-  }
-
-  private static void backupBrokenFile(Path path) {
-    try {
-      final String fileName = path.getFileName().toString();
-      final String baseName =
-          fileName.endsWith(".json") ? fileName.substring(0, fileName.length() - 5) : fileName;
-      final String timestamp =
-          DateTimeFormatter.ISO_INSTANT.format(Instant.now()).replace(":", "-");
-      final Path backup = path.resolveSibling(baseName + ".broken." + timestamp + ".json");
-      Files.move(path, backup, StandardCopyOption.REPLACE_EXISTING);
-    } catch (IOException ex) {
-      LOGGER.warn("Failed to back up malformed Hardwired config: {}", ex.getMessage());
-    }
+        WireSettings.from(values),
+        LampSettings.from(values),
+        DeviceSettings.from(values),
+        PowerSettings.from(values),
+        LiftSettings.from(values),
+        CircuitSettings.from(values),
+        RadioSettings.from(values),
+        PhoneSettings.from(values),
+        LineSettings.from(values));
   }
 }

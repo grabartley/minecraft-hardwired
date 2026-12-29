@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
 
-final class ConfigIntSlider extends SliderWidget {
+final class VolumeSlider extends SliderWidget {
 
   record Scale(double min, double max) {
     double clamp(final double value) {
@@ -26,7 +26,7 @@ final class ConfigIntSlider extends SliderWidget {
   private final Consumer<Integer> sink;
   private int currentValue;
 
-  ConfigIntSlider(
+  VolumeSlider(
       final int width,
       final int height,
       final Text label,

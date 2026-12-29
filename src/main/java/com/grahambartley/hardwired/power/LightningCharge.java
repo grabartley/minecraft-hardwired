@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.power;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.phone.Switchboard;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireNetwork;
@@ -17,7 +17,7 @@ public final class LightningCharge {
   private LightningCharge() {}
 
   public static void struck(ServerWorld world, BlockPos rod) {
-    int charge = Hardwired.SERVER_CONFIG.power().lightningCharge();
+    int charge = HardwiredConfig.current().power().lightningCharge();
     List<ChargeStore> cells = new ArrayList<>(cellsFor(world, rod));
     cellsOnSpansAt(world, rod.down()).stream()
         .filter(cell -> !cells.contains(cell))

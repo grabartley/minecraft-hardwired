@@ -1,14 +1,15 @@
 package com.grahambartley.hardwired.client.radio;
 
 import com.grahambartley.hardwired.block.SoundingBlockEntity;
-import com.grahambartley.hardwired.config.ClientSettingsStore;
 import com.grahambartley.hardwired.config.RadioSettings;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.config.SyncedServerConfig;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.radio.Frequency;
 import com.grahambartley.hardwired.radio.ReceptionMix;
 import com.grahambartley.hardwired.radio.StreamPicker;
 import com.grahambartley.hardwired.registry.ModSounds;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -109,7 +110,7 @@ final class StaticSounds {
   }
 
   private static int noise() {
-    return ClientSettingsStore.radio().radioNoisePercent();
+    return ClientSettings.value(SoundSettings.RADIO_NOISE);
   }
 
   private static double hissLoudness(SoundingBlockEntity device) {

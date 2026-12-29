@@ -410,12 +410,12 @@ A switch sends the signal, and a source provides the power. A player places a so
 
 | ID | Requirement |
 |---|---|
-| CFG-1 | Every server option can be set with `/hardwired`, by an operator of level 2 or above |
+| CFG-1 | Every server option can be set with `/hardwired config`, by an operator of level 2 or above. Any player can read them all with `/hardwired status`, or one with `/hardwired config <setting>` |
 | CFG-2 | Settings are saved per world as JSON in the world save directory |
 | CFG-3 | A missing file gives defaults. A broken file gives defaults, is logged and is kept |
 | CFG-4 | Out-of-range values are clamped on load. A `towerMinMasts` above `towerMaxMasts` is lowered to match on load and logged |
 | CFG-5 | Every balance value is a setting with a balanced default, never a fixed number in code. That covers wire view range, network size, circuit size, source ratings, device loads, cell and generator capacity, charge per dust, cell and generator burn, spare power earnings, lightning charge, hum range and levels, lamp ageing, Motion Sensor range, Intercom range, Push Button hold time, tower height and reach, depth loss underground, how far Radios, Speakers and Bell Boxes are heard, ring time, Exchange lines, and span length and cost. Accessibility and safety limits such as ACC-3 and LINK-8, the POWER-5 and POWER-12 timings, and the RADIO-16 layer weights are requirements, not settings |
-| CFG-6 | A settings screen through Mod Menu shows the same server options and shares their validation with the commands. Both refuse a `towerMinMasts` above `towerMaxMasts` and say why |
+| CFG-6 | A settings screen through Mod Menu shows the player's own options first, then the same server options, and shares their validation with the commands. Server options show only in a world, and are read-only for players who cannot change them. Both refuse a `towerMinMasts` above `towerMaxMasts` and say why |
 | CFG-7 | An option that only changes what one player sees, such as how wire is drawn, is a client setting saved on that player's device |
 
 **Enforcement:** server.

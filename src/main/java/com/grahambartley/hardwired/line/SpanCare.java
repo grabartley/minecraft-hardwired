@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.line;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.CopperCare;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireSpan;
 import java.util.List;
@@ -26,7 +26,7 @@ public final class SpanCare {
     float chance =
         ageChance(
             world.getGameRules().getInt(GameRules.RANDOM_TICK_SPEED),
-            Hardwired.SERVER_CONFIG.lamp().ageRateMultiplierPercent());
+            HardwiredConfig.current().lamp().ageRateMultiplierPercent());
     WireEngine engine = WireEngine.of(world);
     for (WireSpan span : List.copyOf(engine.spans())) {
       if (span.canAge() && world.random.nextFloat() < chance) {

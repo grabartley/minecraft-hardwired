@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.lift;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.ElectronicsDriver;
 import com.grahambartley.hardwired.power.PowerGrids;
@@ -311,6 +311,6 @@ public final class LiftDriver {
   }
 
   private static int ticksPerBlock() {
-    return Hardwired.SERVER_CONFIG.lift().ticksPerBlock();
+    return HardwiredConfig.current().lift().ticksPerBlock();
   }
 }

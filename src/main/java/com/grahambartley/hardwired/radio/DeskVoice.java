@@ -1,9 +1,9 @@
 package com.grahambartley.hardwired.radio;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.BroadcastDeskBlockEntity;
 import com.grahambartley.hardwired.block.SoundingBlockEntity;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.network.VoiceFramePayload;
@@ -54,7 +54,7 @@ public final class DeskVoice {
 
   public static List<ServerPlayerEntity> listeners(
       ServerWorld world, BlockPos panel, ServerPlayerEntity speaker) {
-    RadioSettings settings = Hardwired.SERVER_CONFIG.radio();
+    RadioSettings settings = HardwiredConfig.current().radio();
     Set<SoundingBlockEntity> tuned = StationRegistry.of(world).tunedTo(panel);
     if (tuned.isEmpty()) {
       return List.of();
@@ -86,6 +86,6 @@ public final class DeskVoice {
   }
 
   private static boolean voiceBroadcasts() {
-    return Hardwired.SERVER_CONFIG.radio().voiceBroadcasts();
+    return HardwiredConfig.current().radio().voiceBroadcasts();
   }
 }

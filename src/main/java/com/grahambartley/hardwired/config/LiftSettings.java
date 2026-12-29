@@ -1,31 +1,17 @@
 package com.grahambartley.hardwired.config;
 
-import com.google.gson.JsonObject;
+import com.grahambartley.shared.config.api.ConfigValues;
+import com.grahambartley.shared.config.api.Setting;
+import com.grahambartley.shared.config.api.SettingUnit;
 
 public record LiftSettings(int ticksPerBlock) {
 
-  public static final int TICKS_PER_BLOCK_MIN = 2;
-  public static final int TICKS_PER_BLOCK_MAX = 40;
+  public static final Setting<Integer> TICKS_PER_BLOCK =
+      Setting.integer("liftticksperblock", 20, 2, 40)
+          .unit(SettingUnit.TICKS)
+          .jsonKey("rideTicksPerBlock");
 
-  public static final LiftSettings DEFAULTS = new LiftSettings(20);
-
-  static final String KEY_TICKS_PER_BLOCK = "rideTicksPerBlock";
-
-  public LiftSettings {
-    ticksPerBlock = ConfigBounds.clamp(ticksPerBlock, TICKS_PER_BLOCK_MIN, TICKS_PER_BLOCK_MAX);
-  }
-
-  public LiftSettings withTicksPerBlock(final int value) {
-    return new LiftSettings(value);
-  }
-
-  static LiftSettings fromJson(final ConfigJsonFields fields) {
-    return new LiftSettings(
-        fields.readInt(
-            KEY_TICKS_PER_BLOCK, DEFAULTS.ticksPerBlock, TICKS_PER_BLOCK_MIN, TICKS_PER_BLOCK_MAX));
-  }
-
-  void writeJson(final JsonObject root) {
-    root.addProperty(KEY_TICKS_PER_BLOCK, ticksPerBlock);
+  static LiftSettings from(final ConfigValues values) {
+    return new LiftSettings(values.get(TICKS_PER_BLOCK));
   }
 }

@@ -1,9 +1,10 @@
 package com.grahambartley.hardwired.screen;
 
-import com.grahambartley.hardwired.config.ClientSettingsStore;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.phone.LineStatus;
 import com.grahambartley.hardwired.phone.RingCadence;
 import com.grahambartley.hardwired.registry.ModSounds;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import net.minecraft.client.MinecraftClient;
@@ -77,7 +78,7 @@ final class LineTones {
         && (hiss == null || !client.getSoundManager().isPlaying(hiss))) {
       hiss =
           new Hiss(
-              () -> hissLoudness(ClientSettingsStore.radio().radioNoisePercent()),
+              () -> hissLoudness(ClientSettings.value(SoundSettings.RADIO_NOISE)),
               () -> playing == LineStatus.CONNECTED);
       client.getSoundManager().play(hiss);
     }

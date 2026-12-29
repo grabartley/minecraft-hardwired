@@ -1,8 +1,9 @@
 package com.grahambartley.hardwired.client.radio;
 
-import com.grahambartley.hardwired.config.ClientSettingsStore;
+import com.grahambartley.hardwired.config.SoundSettings;
 import com.grahambartley.hardwired.radio.AdpcmCodec;
 import com.grahambartley.hardwired.radio.VoiceFormat;
+import com.grahambartley.shared.config.client.api.ClientSettings;
 import java.util.function.Consumer;
 
 public final class VoiceCapture {
@@ -46,7 +47,8 @@ public final class VoiceCapture {
   }
 
   public static VoiceCapture start(Consumer<byte[]> frames, Consumer<MicProblem> problems) {
-    return start(new MicrophoneSource(ClientSettingsStore.radio().microphone()), frames, problems);
+    return start(
+        new MicrophoneSource(ClientSettings.value(SoundSettings.MICROPHONE)), frames, problems);
   }
 
   static VoiceCapture start(Source source, Consumer<byte[]> frames, Consumer<MicProblem> problems) {

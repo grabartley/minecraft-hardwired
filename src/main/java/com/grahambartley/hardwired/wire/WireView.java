@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.wire;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.item.WireItem;
 import com.grahambartley.hardwired.network.WireChunkPayload;
 import com.grahambartley.hardwired.network.WireChunkPayload.CellView;
@@ -77,7 +77,7 @@ public final class WireView {
         .tracker
         .update(
             player.getBlockPos(),
-            Hardwired.SERVER_CONFIG.wire().viewRangeBlocks(),
+            HardwiredConfig.current().wire().viewRangeBlocks(),
             engine.grid()::chunkVersion,
             chunk -> describe(viewer.world, engine, chunk, viewer.access))
         .forEach(payload -> ServerPlayNetworking.send(player, payload));

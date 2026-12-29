@@ -24,10 +24,10 @@ import com.grahambartley.hardwired.registry.ModComponents;
 import com.grahambartley.hardwired.registry.ModEntities;
 import com.grahambartley.hardwired.registry.ModItems;
 import com.grahambartley.hardwired.registry.ModSounds;
-import com.grahambartley.hardwired.server.ServerConfigService;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireSealing;
 import com.grahambartley.hardwired.wire.WireView;
+import com.grahambartley.shared.config.api.WorldSettings;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -42,7 +42,6 @@ public class Hardwired implements ModInitializer {
 
   public static final String MOD_ID = "hardwired";
   public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-  public static volatile HardwiredConfig SERVER_CONFIG = HardwiredConfig.defaults();
 
   @Override
   public void onInitialize() {
@@ -54,9 +53,8 @@ public class Hardwired implements ModInitializer {
     ModSounds.register();
     ModNetworking.register();
     ModCriteria.register();
-    ServerLifecycleEvents.SERVER_STARTING.register(ServerConfigService::loadFromWorld);
-    ServerPlayConnectionEvents.JOIN.register(
-        (handler, sender, server) -> ServerConfigService.sendTo(handler.getPlayer()));
+    HardwiredConfig.SPEC.register();
+    recountPowerOnEverySettingChange();
     CommandRegistrationCallback.EVENT.register(
         (dispatcher, registries, environment) -> HardwiredCommand.register(dispatcher));
     UseBlockCallback.EVENT.register(WireSealing::use);
@@ -94,5 +92,18 @@ public class Hardwired implements ModInitializer {
           RadioActions.forget(handler.getPlayer());
         });
     LOGGER.info("Hardwired initialised");
+  }
+
+  private static void recountPowerOnEverySettingChange() {
+    HardwiredConfig.SPEC
+        .worldSettings()
+        .forEach(
+            setting ->
+                WorldSettings.onChange(
+                    setting,
+                    (server, value) ->
+                        server
+                            .getWorlds()
+                            .forEach(world -> WireEngine.of(world).power().recountAll())));
   }
 }

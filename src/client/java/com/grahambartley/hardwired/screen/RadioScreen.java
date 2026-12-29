@@ -71,8 +71,8 @@ public final class RadioScreen extends Screen {
           frequency = next;
           send();
         });
-    ConfigIntSlider slider =
-        new ConfigIntSlider(
+    VolumeSlider slider =
+        new VolumeSlider(
             inner,
             ROW_HEIGHT,
             Text.translatable("screen.hardwired.radio.volume"),

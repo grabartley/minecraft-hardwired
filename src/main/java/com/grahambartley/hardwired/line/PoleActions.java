@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.line;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.TelephonePoleBlock;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.LineSettings;
 import com.grahambartley.hardwired.item.WireItem;
 import com.grahambartley.hardwired.wire.Hue;
@@ -122,7 +122,7 @@ public final class PoleActions {
 
   private static void finish(
       ServerPlayerEntity player, PoleLines lines, SpanDrafts.Draft draft, BlockPos end, Hue color) {
-    LineSettings settings = Hardwired.SERVER_CONFIG.line();
+    LineSettings settings = HardwiredConfig.current().line();
     boolean standing =
         TelephonePoleBlock.isPole(player.getServerWorld().getBlockState(draft.start()));
     BlockPos start = standing ? lines.topOf(draft.start()) : draft.start();
@@ -141,7 +141,7 @@ public final class PoleActions {
                 lines.spansAt(end),
                 lines.strung(start, end, color),
                 lines.sizeAfter(planned),
-                Hardwired.SERVER_CONFIG.wire().maxNetworkSize(),
+                HardwiredConfig.current().wire().maxNetworkSize(),
                 player
                     .getInventory()
                     .count(player.getStackInHand(WireItem.wireHand(player)).getItem()),

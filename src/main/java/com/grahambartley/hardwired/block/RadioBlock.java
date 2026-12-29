@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.device.DeviceStatus;
@@ -87,7 +87,7 @@ public final class RadioBlock extends TableDeviceBlock {
   @Override
   public int load(ServerWorld world, BlockPos pos, BlockState state) {
     return world.getBlockEntity(pos) instanceof RadioBlockEntity radio && radio.isOn()
-        ? ratedLoad(Hardwired.SERVER_CONFIG.power())
+        ? ratedLoad(HardwiredConfig.current().power())
         : 0;
   }
 

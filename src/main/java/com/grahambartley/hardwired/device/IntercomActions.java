@@ -1,8 +1,8 @@
 package com.grahambartley.hardwired.device;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.ElectronicBlockEntity;
 import com.grahambartley.hardwired.block.IntercomBlock;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.network.IntercomSayPayload;
 import com.grahambartley.hardwired.power.PowerGrids;
 import com.grahambartley.hardwired.wire.WireEngine;
@@ -65,7 +65,7 @@ public final class IntercomActions {
 
   private static void broadcast(ServerWorld world, BlockPos pos, Text message) {
     List<BlockPos> intercoms = intercomsWith(world, pos);
-    int range = Hardwired.SERVER_CONFIG.device().intercomRangeBlocks();
+    int range = HardwiredConfig.current().device().intercomRangeBlocks();
     world.getServer().sendMessage(message);
     for (ServerPlayerEntity listener : world.getPlayers()) {
       if (DeviceChat.reads(listener) && IntercomLine.reaches(listener.getPos(), intercoms, range)) {

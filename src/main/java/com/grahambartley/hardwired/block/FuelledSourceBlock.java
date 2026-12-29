@@ -1,7 +1,7 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.advancement.ModCriteria;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.power.CellRules;
 import com.grahambartley.hardwired.power.SourceKind;
 import com.grahambartley.hardwired.wire.WireEngine;
@@ -70,7 +70,7 @@ public abstract class FuelledSourceBlock extends SourceBlock {
       return super.onUseWithItem(stack, state, world, pos, player, hand, hit);
     }
     if (world.getBlockEntity(pos) instanceof FuelledSourceBlockEntity source && !world.isClient) {
-      int worth = CellRules.worth(Hardwired.SERVER_CONFIG.power().dustCharge(), redstoneBlock);
+      int worth = CellRules.worth(HardwiredConfig.current().power().dustCharge(), redstoneBlock);
       int items =
           CellRules.itemsThatFit(source.charge(), source.capacity(), worth, stack.getCount());
       if (items > 0) {

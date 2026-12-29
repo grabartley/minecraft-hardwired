@@ -1,6 +1,6 @@
 package com.grahambartley.hardwired.block;
 
-import com.grahambartley.hardwired.Hardwired;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerSettings;
 import com.grahambartley.hardwired.device.AnimatedDevice;
 import com.grahambartley.hardwired.device.DeviceStatus;
@@ -186,7 +186,7 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
         desk.wantsAir(),
         tower.map(TowerFinder.Found::column),
         inUse,
-        Hardwired.SERVER_CONFIG.radio());
+        HardwiredConfig.current().radio());
   }
 
   @Override
@@ -200,7 +200,7 @@ public final class BroadcastDeskBlock extends HorizontalFacingBlock
     return WireEngine.of(world).isLoaded(panel)
             && world.getBlockEntity(panel) instanceof BroadcastDeskBlockEntity desk
             && desk.wantsAir()
-        ? ratedLoad(Hardwired.SERVER_CONFIG.power())
+        ? ratedLoad(HardwiredConfig.current().power())
         : 0;
   }
 

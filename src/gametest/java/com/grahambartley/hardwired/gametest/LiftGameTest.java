@@ -2,12 +2,13 @@ package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.LiftGameSupport.*;
 
-import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.ElectronicBlockEntity;
 import com.grahambartley.hardwired.block.FuelledSourceBlockEntity;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
 import com.grahambartley.hardwired.config.BurnRates;
 import com.grahambartley.hardwired.config.HardwiredConfig;
+import com.grahambartley.hardwired.config.LiftSettings;
+import com.grahambartley.hardwired.config.PowerRatings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.lift.LiftCarEntity;
 import com.grahambartley.hardwired.lift.LiftDial;
@@ -40,23 +41,15 @@ import net.minecraft.world.GameMode;
 
 public class LiftGameTest implements FabricGameTest {
 
-  private static HardwiredConfig savedConfig;
-
   @BeforeBatch(batchId = BATCH)
   public void strongCells(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig
-            .withLift(TEST_PACE)
-            .withPower(
-                savedConfig
-                    .power()
-                    .withRatings(savedConfig.power().ratings().withCellRating(STRONG_CELL)));
+    TestSettings.use(world, LiftSettings.TICKS_PER_BLOCK, TEST_PACE);
+    TestSettings.use(world, PowerRatings.CELL_RATING, STRONG_CELL);
   }
 
   @AfterBatch(batchId = BATCH)
   public void plainCells(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
@@ -123,20 +116,16 @@ public class LiftGameTest implements FabricGameTest {
 
   @BeforeBatch(batchId = BURN_BATCH)
   public void burnFast(ServerWorld world) {
-    savedConfig = Hardwired.SERVER_CONFIG;
-    Hardwired.SERVER_CONFIG =
-        savedConfig
-            .withLift(TEST_PACE)
-            .withPower(
-                savedConfig
-                    .power()
-                    .withRatings(savedConfig.power().ratings().withCellRating(STRONG_CELL))
-                    .withBurn(new BurnRates(6, 6, 6)));
+    TestSettings.use(world, LiftSettings.TICKS_PER_BLOCK, TEST_PACE);
+    TestSettings.use(world, PowerRatings.CELL_RATING, STRONG_CELL);
+    TestSettings.use(world, BurnRates.CELL_CHARGE_PER_LOAD_MINUTE, 6);
+    TestSettings.use(world, BurnRates.GENERATOR_CHARGE_PER_LOAD_MINUTE, 6);
+    TestSettings.use(world, BurnRates.SPARE_CHARGE_PER_LOAD_MINUTE, 6);
   }
 
   @AfterBatch(batchId = BURN_BATCH)
   public void restoreBurn(ServerWorld world) {
-    Hardwired.SERVER_CONFIG = savedConfig;
+    TestSettings.restore();
   }
 
   @GameTest(templateName = SHAFT, batchId = BURN_BATCH, tickLimit = RIDE_TICK_LIMIT)
@@ -357,7 +346,7 @@ public class LiftGameTest implements FabricGameTest {
           expectInCar(context, rider, below, "rider");
           context.assertTrue(isOpen(context, below), "gate opened at the floor below");
           double halfSpeedTicks =
-              (stoppedAt[0] - below) * Hardwired.SERVER_CONFIG.lift().ticksPerBlock() * 2;
+              (stoppedAt[0] - below) * HardwiredConfig.current().lift().ticksPerBlock() * 2;
           context.assertTrue(
               Math.abs(loweringTicks[0] - halfSpeedTicks) <= HALF_SPEED_TICK_SLACK,
               "lowering runs at half speed: " + loweringTicks[0] + " ticks, not " + halfSpeedTicks);
