@@ -90,6 +90,7 @@ Most numbers in the mod are settings, from how far you can see hidden wire to ho
 | Command                               | Who       | What it does                                      |
 |---------------------------------------|-----------|---------------------------------------------------|
 | `/hardwired` or `/hardwired status`   | Anyone    | Lists every setting and its value                 |
+| `/hardwired config`                   | Anyone    | Lists the setting commands you can use            |
 | `/hardwired config <setting>`         | Anyone    | Shows one setting, its range and its default      |
 | `/hardwired config <setting> <value>` | Operators | Changes a setting                                 |
 | `/hardwired config reset [setting]`   | Operators | Puts every setting, or one, back to its default   |

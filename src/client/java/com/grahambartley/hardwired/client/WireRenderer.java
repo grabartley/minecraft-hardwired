@@ -67,7 +67,7 @@ public final class WireRenderer {
     buffers.draw(ON_SURFACE);
   }
 
-  static int alpha(int percent) {
+  private static int alpha(int percent) {
     return (percent * FULL_ALPHA / 100) << ALPHA_SHIFT;
   }
 

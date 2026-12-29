@@ -18,7 +18,7 @@ public final class HardwiredCommand {
   public static void register(final CommandDispatcher<ServerCommandSource> dispatcher) {
     dispatcher.register(
         CommandManager.literal(Hardwired.MOD_ID)
-            .executes(HardwiredCommand::help)
+            .executes(HardwiredCommand::overview)
             .then(
                 CommandManager.literal("status")
                     .executes(
@@ -33,9 +33,10 @@ public final class HardwiredCommand {
     return source.hasPermissionLevel(WireOverrides.PERMISSION_LEVEL);
   }
 
-  private static int help(final CommandContext<ServerCommandSource> ctx) {
+  private static int overview(final CommandContext<ServerCommandSource> ctx) {
     final ServerCommandSource source = ctx.getSource();
     final int listed = WorldSettings.showStatus(source, HardwiredConfig.SPEC);
+    source.sendFeedback(() -> Text.translatable("command.hardwired.help.config"), false);
     if (canOverride(source)) {
       source.sendFeedback(() -> Text.translatable("command.hardwired.help.override"), false);
     }

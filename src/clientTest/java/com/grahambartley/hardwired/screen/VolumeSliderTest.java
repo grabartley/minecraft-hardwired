@@ -1,34 +1,36 @@
 package com.grahambartley.hardwired.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.DisplayName;
+import com.grahambartley.hardwired.MinecraftBootstrap;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+@ExtendWith(MinecraftBootstrap.class)
 class VolumeSliderTest {
 
-  private static final VolumeSlider.Scale PERCENT = new VolumeSlider.Scale(0, 500);
+  private static final int WIDTH = 208;
+  private static final int HEIGHT = 20;
 
-  @ParameterizedTest(name = "{0} sits at {1} of the track")
-  @CsvSource({"0, 0", "250, 0.5", "500, 1", "-50, 0", "900, 1"})
-  @DisplayName("a value maps to its place on the track, clamped to the ends")
-  void fractionOf(final double value, final double fraction) {
-    assertEquals(fraction, PERCENT.fractionOf(value), 1e-9);
+  @ParameterizedTest(name = "a radio at {0} opens showing {0}%")
+  @ValueSource(ints = {0, 1, 29, 57, 100})
+  void theSliderOpensOnTheVolumeItWasGiven(final int volume) {
+    final VolumeSlider slider = new VolumeSlider(WIDTH, HEIGHT, volume, next -> {});
+    assertTrue(slider.getMessage().getString().endsWith(": " + volume + "%"));
   }
 
-  @ParameterizedTest(name = "{0} of the track is {1}")
-  @CsvSource({"0, 0", "0.5, 250", "1, 500"})
-  @DisplayName("a place on the track maps back to its value")
-  void valueAt(final double fraction, final double value) {
-    assertEquals(value, PERCENT.valueAt(fraction), 1e-9);
-  }
-
-  @ParameterizedTest(name = "{0} round trips")
-  @CsvSource({"4", "32", "77", "128"})
-  @DisplayName("a value survives the trip to the track and back")
-  void roundTrips(final double value) {
-    final VolumeSlider.Scale range = new VolumeSlider.Scale(4, 128);
-    assertEquals(value, range.valueAt(range.fractionOf(value)), 1e-9);
+  @ParameterizedTest(name = "a click at {0} sets {1}")
+  @CsvSource({"0, 0", "4, 0", "54, 25", "104, 50", "204, 100", "208, 100"})
+  void aClickSendsTheVolumeUnderIt(final double x, final int volume) {
+    final List<Integer> sent = new ArrayList<>();
+    final VolumeSlider slider = new VolumeSlider(WIDTH, HEIGHT, volume == 0 ? 100 : 0, sent::add);
+    slider.onClick(x, HEIGHT / 2.0);
+    assertEquals(List.of(volume), sent);
+    assertTrue(slider.getMessage().getString().endsWith(": " + volume + "%"));
   }
 }
