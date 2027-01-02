@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.MockVisitor;
+import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import java.util.List;
 import net.minecraft.block.BlockState;
@@ -46,7 +47,7 @@ class AbstractLampBlockTest {
   void lightingALampCountsOnlyWithASwitchOnItsNetwork(String source, boolean earns) {
     BlockPos lamp = new BlockPos(3, 64, 3);
     BlockPos input = lamp.west(3);
-    MockVisitor witness = new MockVisitor().atTick(100);
+    MockVisitor witness = new MockVisitor().atTick(100).watchFor(ModCriteria.LAMP_LIT);
     AbstractLampBlock block = (AbstractLampBlock) ModBlocks.LIGHT_STRIP;
     BlockState dark = block.getDefaultState();
     witness.place(lamp, dark, new LampBlockEntity(lamp, dark));
@@ -59,6 +60,6 @@ class AbstractLampBlockTest {
     when(witness.engine.isLive(lamp)).thenReturn(true);
     when(witness.engine.loadedOnNetwork(lamp)).thenReturn(List.of(input));
     block.onWireChange(witness.world, lamp, dark);
-    assertEquals(earns, witness.reachedACriterion());
+    assertEquals(earns, witness.earned(ModCriteria.LAMP_LIT));
   }
 }

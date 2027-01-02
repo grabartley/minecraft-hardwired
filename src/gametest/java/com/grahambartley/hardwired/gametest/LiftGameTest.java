@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.LiftGameSupport.*;
-import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectOneDropped;
 
 import com.grahambartley.hardwired.block.ElectronicBlockEntity;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;

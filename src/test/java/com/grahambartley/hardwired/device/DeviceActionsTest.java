@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.MockVisitor;
+import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.ControlPanelBlockEntity;
 import com.grahambartley.hardwired.block.JunctionBlock;
 import com.grahambartley.hardwired.block.JunctionRule;
@@ -22,6 +23,7 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.LampLook;
 import java.util.Collections;
 import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,9 +87,17 @@ class DeviceActionsTest {
     when(visitor.engine.allOnNetwork(PANEL, LampBlockEntity.class))
         .thenReturn(Collections.nCopies(lamps, mock(LampBlockEntity.class)));
     LampLook look = new LampLook(Hue.RED, 9);
+    visitor.watchFor(ModCriteria.PANEL_COLOR);
     DeviceActions.panel(
         visitor.player, new PanelActionPayload(PANEL, look, PanelActionPayload.NO_SLOT, ""));
     verify(visitor.engine).applyLook(PANEL, look);
-    assertEquals(earns, visitor.reachedACriterion());
+    assertEquals(earns, visitor.earned(ModCriteria.PANEL_COLOR));
+  }
+
+  @Test
+  void anotherBlockIsNoJunction() {
+    visitor.place(JUNCTION, Blocks.STONE.getDefaultState(), null);
+    setJunction(JunctionRule.NOT, Hue.CYAN);
+    verify(visitor.world, never()).setBlockState(any(), any(), anyInt());
   }
 }

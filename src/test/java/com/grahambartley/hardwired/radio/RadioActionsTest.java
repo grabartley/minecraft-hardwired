@@ -1,5 +1,6 @@
 package com.grahambartley.hardwired.radio;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -13,6 +14,8 @@ import com.grahambartley.hardwired.MockVisitor;
 import com.grahambartley.hardwired.block.RadioBlockEntity;
 import com.grahambartley.hardwired.network.RadioSetPayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,5 +56,13 @@ class RadioActionsTest {
     turnOff();
     verify(radio, never()).set(anyBoolean(), anyInt(), anyInt());
     verifyNoInteractions(visitor.world);
+  }
+
+  @Test
+  void anotherBlockIsNoRadio() {
+    visitor.place(RADIO, Blocks.STONE.getDefaultState(), null);
+    turnOff();
+    verify(radio, never()).set(anyBoolean(), anyInt(), anyInt());
+    verify(visitor.world, never()).scheduleBlockTick(any(), any(Block.class), anyInt());
   }
 }

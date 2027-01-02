@@ -1,6 +1,8 @@
 package com.grahambartley.hardwired.gametest;
 
 import com.grahambartley.hardwired.block.AbstractLampBlock;
+import com.grahambartley.hardwired.block.JunctionBlock;
+import com.grahambartley.hardwired.block.JunctionRule;
 import com.grahambartley.hardwired.block.LampBlockEntity;
 import com.grahambartley.hardwired.block.MountedDeviceBlock;
 import com.grahambartley.hardwired.registry.ModBlocks;
@@ -378,6 +380,50 @@ public class WireGameTest implements FabricGameTest {
                 }
                 context.complete();
               });
+        });
+  }
+
+  @GameTest(templateName = BENCH)
+  public void aJunctionNotInvertsItsInput(TestContext context) {
+    TestPower.keepFed(context);
+    context.setBlockState(standing(1, 1), floorSwitch(false));
+    context.setBlockState(
+        standing(3, 1),
+        ModBlocks.JUNCTION
+            .getDefaultState()
+            .with(JunctionBlock.RULE, JunctionRule.NOT)
+            .with(JunctionBlock.OUTPUT, Hue.BLUE));
+    context.setBlockState(standing(5, 1), ModBlocks.LIGHT_STRIP);
+    layRun(context, 1, 3, 1, Hue.RED);
+    layRun(context, 3, 5, 1, Hue.BLUE);
+    context.waitAndRun(
+        SETTLE_TICKS,
+        () -> {
+          context.expectBlockProperty(standing(5, 1), AbstractLampBlock.LEVEL, 15);
+          context.setBlockState(standing(1, 1), floorSwitch(true));
+          context.waitAndRun(
+              SETTLE_TICKS + 8,
+              () -> {
+                context.expectBlockProperty(standing(5, 1), AbstractLampBlock.LEVEL, 0);
+                context.complete();
+              });
+        });
+  }
+
+  @GameTest(templateName = BENCH, tickLimit = 200)
+  public void aRapidlyFlippingNetworkTrips(TestContext context) {
+    layRun(context, 1, 3, 1, Hue.PLAIN);
+    for (int tick = 2; tick < 40; tick++) {
+      boolean on = tick % 2 == 0;
+      context.runAtTick(tick, () -> context.setBlockState(standing(1, 1), floorSwitch(on)));
+    }
+    context.runAtTick(
+        60,
+        () -> {
+          context.assertTrue(
+              engine(context).grid().networkOf(floorCell(context, 2, 1, Hue.PLAIN)).isTripped(),
+              "network must trip");
+          context.complete();
         });
   }
 

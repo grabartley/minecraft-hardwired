@@ -1,9 +1,6 @@
 package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.LiftGameSupport.*;
-import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectCells;
-import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectOneDropped;
-import static com.grahambartley.hardwired.gametest.LiftGameSupport.placeByHand;
 
 import com.grahambartley.hardwired.block.LargeLiftBlock;
 import com.grahambartley.hardwired.block.LiftFloorBlock;

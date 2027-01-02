@@ -3,26 +3,32 @@ package com.grahambartley.hardwired.radio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.MockVisitor;
+import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.block.BroadcastDeskBlockEntity;
 import com.grahambartley.hardwired.block.SoundingBlockEntity;
+import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.network.VoiceFramePayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.wire.WiredWorld;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.junit.jupiter.api.Test;
@@ -31,6 +37,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 
 @ExtendWith(MinecraftBootstrap.class)
 class DeskVoiceTest {
@@ -83,9 +90,8 @@ class DeskVoiceTest {
   void speakingCountsOnlyWithARadioTunedIn(boolean tuned) {
     MockVisitor speaker = speakerOnTheAir();
     tuneIn(speaker, tuned);
-    DeskVoice.frame(
-        speaker.player, new VoiceFramePayload(DESK, new byte[VoiceFormat.MOST_FRAME_BYTES]));
-    assertEquals(tuned, speaker.reachedACriterion());
+    speak(speaker, VoiceFormat.MOST_FRAME_BYTES);
+    assertEquals(tuned, speaker.earned(ModCriteria.LIVE_MIC));
   }
 
   @Test
@@ -110,15 +116,65 @@ class DeskVoiceTest {
     return player;
   }
 
+  @ParameterizedTest(name = "{0}, voice broadcasts {1}: takes the mic {2}")
+  @CsvSource({"RUNNING,true,true", "READY,true,false", "RUNNING,false,false"})
+  void theMicIsTakenOnlyOnTheAirWithVoiceBroadcastsOn(
+      DeviceStatus status, boolean broadcasts, boolean taken) {
+    MockVisitor player = new MockVisitor();
+    BroadcastDeskBlockEntity desk = deskWith(new DeskMic(), status);
+    withVoiceBroadcasts(broadcasts, () -> DeskVoice.take(player.player, desk));
+    verify(desk, times(taken ? 1 : 0)).takeMic(eq(player.player.getUuid()), anyLong());
+  }
+
+  @ParameterizedTest(name = "{0}, voice broadcasts {1}, holds the mic {2}, {3} bytes: goes out {4}")
+  @CsvSource({
+    "RUNNING,true,true,803,true",
+    "READY,true,true,803,false",
+    "RUNNING,false,true,803,false",
+    "RUNNING,true,false,803,false",
+    "RUNNING,true,true,804,false"
+  })
+  void aFrameGoesOutOnlyWhenEveryRuleHolds(
+      DeviceStatus status, boolean broadcasts, boolean holdsMic, int bytes, boolean goesOut) {
+    MockVisitor speaker = speakerAt(status, holdsMic);
+    tuneIn(speaker, true);
+    withVoiceBroadcasts(broadcasts, () -> speak(speaker, bytes));
+    assertEquals(goesOut, speaker.earned(ModCriteria.LIVE_MIC));
+  }
+
+  private static void withVoiceBroadcasts(boolean on, Runnable action) {
+    HardwiredConfig config = mock(HardwiredConfig.class);
+    RadioSettings radio = mock(RadioSettings.class);
+    when(config.radio()).thenReturn(radio);
+    when(radio.voiceBroadcasts()).thenReturn(on);
+    try (MockedStatic<HardwiredConfig> settings = mockStatic(HardwiredConfig.class)) {
+      settings.when(HardwiredConfig::current).thenReturn(config);
+      action.run();
+    }
+  }
+
+  private static void speak(MockVisitor speaker, int bytes) {
+    DeskVoice.frame(speaker.player, new VoiceFramePayload(DESK, new byte[bytes]));
+  }
+
   private static MockVisitor speakerOnTheAir() {
-    MockVisitor speaker = new MockVisitor();
-    DeskMic mic = mock(DeskMic.class);
-    when(mic.accepts(eq(speaker.player.getUuid()), anyInt(), anyLong())).thenReturn(true);
-    BroadcastDeskBlockEntity desk = mock(BroadcastDeskBlockEntity.class);
-    when(desk.status()).thenReturn(DeviceStatus.RUNNING);
-    when(desk.mic()).thenReturn(mic);
-    speaker.place(DESK, ModBlocks.BROADCAST_DESK.getDefaultState(), desk);
+    return speakerAt(DeviceStatus.RUNNING, true);
+  }
+
+  private static MockVisitor speakerAt(DeviceStatus status, boolean holdsMic) {
+    MockVisitor speaker = new MockVisitor().watchFor(ModCriteria.LIVE_MIC);
+    DeskMic mic = new DeskMic();
+    UUID holder = holdsMic ? speaker.player.getUuid() : new UUID(1, 1);
+    mic.take(holder, Util.getMeasuringTimeMs());
+    speaker.place(DESK, ModBlocks.BROADCAST_DESK.getDefaultState(), deskWith(mic, status));
     return speaker;
+  }
+
+  private static BroadcastDeskBlockEntity deskWith(DeskMic mic, DeviceStatus status) {
+    BroadcastDeskBlockEntity desk = mock(BroadcastDeskBlockEntity.class);
+    when(desk.status()).thenReturn(status);
+    when(desk.mic()).thenReturn(mic);
+    return desk;
   }
 
   private static void tuneIn(MockVisitor speaker, boolean tuned) {

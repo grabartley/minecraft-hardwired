@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.MockVisitor;
+import com.grahambartley.hardwired.advancement.ModCriteria;
 import com.grahambartley.hardwired.power.SourceKind;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import net.minecraft.block.Block;
@@ -30,7 +31,7 @@ class FuelledSourceBlockTest {
   @ParameterizedTest(name = "filling a {0} earns: {1}")
   @CsvSource({"CELL,true", "GENERATOR,false"})
   void onlyFillingACellCountsAsChargingUp(SourceKind kind, boolean earns) {
-    MockVisitor visitor = new MockVisitor();
+    MockVisitor visitor = new MockVisitor().watchFor(ModCriteria.CELL_FILLED);
     Block block = kind == SourceKind.CELL ? ModBlocks.REDSTONE_CELL : ModBlocks.REDSTONE_GENERATOR;
     FuelledSourceBlockEntity source = mock(FuelledSourceBlockEntity.class);
     when(source.kind()).thenReturn(kind);
@@ -42,6 +43,6 @@ class FuelledSourceBlockTest {
         .onUseWithItem(
             new ItemStack(Items.REDSTONE), visitor.world, visitor.player, Hand.MAIN_HAND, hit);
     verify(source).fill(anyInt());
-    assertEquals(earns, visitor.reachedACriterion());
+    assertEquals(earns, visitor.earned(ModCriteria.CELL_FILLED));
   }
 }

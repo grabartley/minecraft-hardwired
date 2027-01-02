@@ -25,7 +25,7 @@ class PhoneBoxPaintTest {
 
   @ParameterizedTest(name = "{0} shades {1}")
   @CsvSource({"OAK,0", "WHITE,0.0625", "RED,0.9375", "BLACK,1"})
-  void eachPaintPicksItsItemModel(PhoneBoxPaint paint, float shade) {
+  void paintsAreShadedEvenlyFromOakToBlack(PhoneBoxPaint paint, float shade) {
     assertEquals(shade, paint.shade(), 1e-6);
   }
 
