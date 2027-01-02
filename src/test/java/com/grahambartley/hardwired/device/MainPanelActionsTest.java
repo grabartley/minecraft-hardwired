@@ -2,8 +2,34 @@ package com.grahambartley.hardwired.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
+import com.grahambartley.hardwired.MinecraftBootstrap;
+import com.grahambartley.hardwired.MockVisitor;
+import com.grahambartley.hardwired.block.MainPanelBlockEntity;
+import com.grahambartley.hardwired.network.MainPanelActionPayload;
+import com.grahambartley.hardwired.network.MainPanelViewPayload;
+import com.grahambartley.hardwired.registry.ModBlocks;
+import com.grahambartley.hardwired.wire.Hue;
+import com.grahambartley.hardwired.wire.LampLook;
+import com.grahambartley.hardwired.wire.WireCell;
+import com.grahambartley.hardwired.wire.WireFace;
+import java.util.List;
 import java.util.UUID;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -70,5 +96,107 @@ class MainPanelActionsTest {
           case "refresh" -> rates.allow(PLAYER, PanelAction.REFRESH, START);
           default -> rates.allow(PLAYER, PanelAction.TOGGLE, START);
         });
+  }
+
+  @Nested
+  @ExtendWith(MinecraftBootstrap.class)
+  class AtThePanel {
+
+    private static final BlockPos PANEL = new BlockPos(0, 64, 0);
+    private static final BlockPos SWITCH = new BlockPos(1, 64, 0);
+    private static final BlockPos STRAY = new BlockPos(9, 64, 9);
+    private static final PanelRow SWITCH_ROW =
+        new PanelRow(SWITCH, PanelKind.SWITCH, false, Hue.PLAIN, 0, 0, false);
+
+    private final MockVisitor visitor = new MockVisitor().atTick(100);
+    private final MainPanelBlockEntity panel = mock(MainPanelBlockEntity.class);
+    private final Block device =
+        mock(Block.class, withSettings().extraInterfaces(PanelDevice.class));
+
+    @BeforeEach
+    void wireTheSwitchToThePanel() {
+      visitor.place(PANEL, ModBlocks.MAIN_PANEL.getDefaultState(), panel);
+      when(panel.memory()).thenReturn(new PanelMemory(List.of()));
+      when(visitor.power.stopReason(any())).thenReturn(DeviceStatus.RUNNING);
+      BlockState state = mock(BlockState.class);
+      when(state.getBlock()).thenReturn(device);
+      visitor.place(SWITCH, state, null);
+      visitor.place(STRAY, state, null);
+      when(((PanelDevice) device).anchor(any(), any())).thenAnswer(call -> call.getArgument(0));
+      when(((PanelDevice) device).read(any(), any(), any())).thenReturn(SWITCH_ROW);
+      visitor.grid.add(new WireCell(new WireFace(PANEL.down(), Direction.UP), Hue.PLAIN));
+      visitor.grid.add(new WireCell(new WireFace(SWITCH.down(), Direction.UP), Hue.PLAIN));
+    }
+
+    private static MainPanelActionPayload toggle(BlockPos target) {
+      return new MainPanelActionPayload(PANEL, target, PanelAction.TOGGLE, LampLook.DEFAULT);
+    }
+
+    private void assertWorked(BlockPos target, int times) {
+      verify((PanelDevice) device, times(times))
+          .work(any(), eq(target), any(), eq(PanelAction.TOGGLE), any());
+    }
+
+    private int viewsSent() {
+      return visitor.received(MainPanelViewPayload.class).size();
+    }
+
+    @Test
+    void aDeviceOnTheNetworkIsWorked() {
+      assertTrue(MainPanelActions.perform(visitor.player, toggle(SWITCH)));
+      assertWorked(SWITCH, 1);
+    }
+
+    @Test
+    void aDeviceOffTheNetworkIsLeftAlone() {
+      MainPanelActions.perform(visitor.player, toggle(STRAY));
+      assertWorked(STRAY, 0);
+    }
+
+    @ParameterizedTest(name = "{0} still sees the panel: {1}")
+    @CsvSource({
+      "OUT_OF_REACH,false",
+      "SPECTATOR,false",
+      "PROTECTED_GROUND,false",
+      "CANNOT_BUILD,true"
+    })
+    void aBarredPlayerWorksNothing(MockVisitor.Bar bar, boolean sees) {
+      visitor.barred(bar);
+      assertEquals(sees, MainPanelActions.perform(visitor.player, toggle(SWITCH)));
+      assertWorked(SWITCH, 0);
+    }
+
+    @ParameterizedTest(name = "in reach {0}: {1} views")
+    @CsvSource({"true,1", "false,0"})
+    void aRefreshIsAnsweredOnlyInReach(boolean inReach, int views) {
+      if (!inReach) {
+        visitor.barred(MockVisitor.Bar.OUT_OF_REACH);
+      }
+      MainPanelActions.act(visitor.player, MainPanelActionPayload.refresh(PANEL));
+      assertEquals(views, viewsSent());
+    }
+
+    @Test
+    void aClickRightAfterARefreshIsAnsweredToo() {
+      MainPanelActions.act(visitor.player, MainPanelActionPayload.refresh(PANEL));
+      MainPanelActions.act(visitor.player, toggle(SWITCH));
+      assertEquals(2, viewsSent());
+    }
+
+    @Test
+    void aSecondOpenAtOnceSendsNoSecondView() {
+      MainPanelActions.open(visitor.player, PANEL);
+      MainPanelActions.open(visitor.player, PANEL);
+      assertEquals(1, viewsSent());
+    }
+
+    @Test
+    void onlyAListingThatFindsSomethingIsSaved() {
+      MainPanelActions.open(visitor.player, PANEL);
+      verify(panel).markDirty();
+      MainPanelActions.act(visitor.player, MainPanelActionPayload.refresh(PANEL));
+      assertEquals(2, viewsSent());
+      verify(panel).markDirty();
+    }
   }
 }

@@ -3,17 +3,21 @@ package com.grahambartley.hardwired.radio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.grahambartley.hardwired.MinecraftBootstrap;
+import com.grahambartley.hardwired.MockVisitor;
 import com.grahambartley.hardwired.block.SoundingBlockEntity;
 import com.grahambartley.hardwired.config.RadioSettings;
+import com.grahambartley.hardwired.network.VoiceFramePayload;
 import java.util.List;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @ExtendWith(MinecraftBootstrap.class)
@@ -47,5 +51,17 @@ class DeskVoiceTest {
   @ValueSource(doubles = {0.5, 1000})
   void noDevicesReachNobody(double x) {
     assertFalse(DeskVoice.hearsAny(List.of(), new Vec3d(x, 0.5, 0.5), SETTINGS));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @EnumSource(
+      value = MockVisitor.Bar.class,
+      names = {"OUT_OF_REACH", "SPECTATOR"})
+  void aFrameFromASpectatorOrADistantPlayerNeverReadsTheWorld(MockVisitor.Bar bar) {
+    MockVisitor visitor = new MockVisitor().barred(bar);
+    DeskVoice.frame(
+        visitor.player,
+        new VoiceFramePayload(new BlockPos(3, 64, 3), new byte[VoiceFormat.MOST_FRAME_BYTES]));
+    verifyNoInteractions(visitor.world);
   }
 }
