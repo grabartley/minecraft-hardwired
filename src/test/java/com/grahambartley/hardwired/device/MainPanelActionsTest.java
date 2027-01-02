@@ -1,6 +1,7 @@
 package com.grahambartley.hardwired.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.BeforeEach;
@@ -151,6 +153,13 @@ class MainPanelActionsTest {
     void aDeviceOffTheNetworkIsLeftAlone() {
       MainPanelActions.perform(visitor.player, toggle(STRAY));
       assertWorked(STRAY, 0);
+    }
+
+    @Test
+    void anotherBlockIsNoPanel() {
+      visitor.place(PANEL, Blocks.STONE.getDefaultState(), null);
+      assertFalse(MainPanelActions.perform(visitor.player, toggle(SWITCH)));
+      assertWorked(SWITCH, 0);
     }
 
     @ParameterizedTest(name = "{0} still sees the panel: {1}")

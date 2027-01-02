@@ -12,8 +12,10 @@ import com.grahambartley.hardwired.block.ControllerBlockEntity;
 import com.grahambartley.hardwired.controller.ControllerProgram;
 import com.grahambartley.hardwired.network.ControllerSetPayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -51,6 +53,13 @@ class ControllerActionsTest {
   @EnumSource(MockVisitor.Bar.class)
   void aBarredPlayerSavesNothing(MockVisitor.Bar bar) {
     visitor.barred(bar);
+    save();
+    verify(controller, never()).setProgram(any());
+  }
+
+  @Test
+  void anotherBlockIsNoController() {
+    visitor.place(CONTROLLER, Blocks.STONE.getDefaultState(), null);
     save();
     verify(controller, never()).setProgram(any());
   }

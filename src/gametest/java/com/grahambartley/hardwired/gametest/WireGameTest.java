@@ -312,7 +312,7 @@ public class WireGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH, batchId = "chunk-edge")
+  @GameTest(templateName = BENCH)
   public void powerIsNotReadWithinReachOfAnUnloadedChunk(TestContext context) {
     BlockPos start = context.getAbsolutePos(standing(4, 4));
     int chunkX = start.getX() >> 4;
