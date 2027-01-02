@@ -201,7 +201,7 @@ public class WireEdgeGameTest implements FabricGameTest {
     TestSettings.restore();
   }
 
-  @GameTest(templateName = BENCH, batchId = "wire-view-range", tickLimit = 60)
+  @GameTest(templateName = BENCH, tickLimit = 60)
   public void wirePastTheRangeIsNotSentAndFollowsTheHolderWithinAChunk(TestContext context) {
     int range = HardwiredConfig.current().wire().viewRangeBlocks();
     BlockPos feet = standing(1, 1);

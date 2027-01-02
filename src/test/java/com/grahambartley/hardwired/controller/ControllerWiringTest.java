@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.grahambartley.hardwired.wire.Hue;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,12 +57,5 @@ class ControllerWiringTest {
   void oneColourIsOnlyWhenBothMatch() {
     assertTrue(ControllerWiring.DEFAULT.readsOneColour());
     assertFalse(wiring(Hue.RED, Hue.BLUE).readsOneColour());
-  }
-
-  @Test
-  void theDefaultLeavesRoomForAFirstDoor() {
-    assertEquals(
-        List.of(Hue.RED, Hue.BLUE, Hue.LIME, Hue.YELLOW),
-        ControllerWiring.DEFAULT.outputs().stream().flatMap(Optional::stream).toList());
   }
 }

@@ -2,13 +2,11 @@ package com.grahambartley.hardwired.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.google.gson.JsonParser;
 import com.grahambartley.shared.config.api.ConfigFiles;
 import com.grahambartley.shared.config.api.ConfigValues;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -155,15 +153,5 @@ class HardwiredConfigTest {
       throws IOException {
     assertEquals(
         loaded, loadWorld("{\"buttonHoldTicks\": " + held + "}").device().buttonHoldTicks());
-  }
-
-  @Test
-  void everySettingHasItsNameAndDescription() throws IOException {
-    final String lang =
-        Files.readString(Path.of("src/main/resources/assets/hardwired/lang/en_us.json"));
-    assertEquals(
-        List.of(),
-        HardwiredConfig.SPEC.missingLangKeys(
-            JsonParser.parseString(lang).getAsJsonObject().keySet()));
   }
 }

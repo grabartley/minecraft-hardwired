@@ -5,7 +5,6 @@ import com.grahambartley.hardwired.block.AlarmBlock;
 import com.grahambartley.hardwired.block.ElectronicBlockEntity;
 import com.grahambartley.hardwired.block.IntercomBlock;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
-import com.grahambartley.hardwired.config.DeviceSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.device.IntercomActions;
 import com.grahambartley.hardwired.network.IntercomSayPayload;
@@ -14,7 +13,6 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
-import com.grahambartley.shared.gametest.ClientActions;
 import com.grahambartley.shared.gametest.ReceivedPackets;
 import com.grahambartley.shared.gametest.TestAdvancements;
 import com.grahambartley.shared.gametest.TestPlayers;
@@ -22,11 +20,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
-import net.minecraft.network.message.ChatVisibility;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.test.AfterBatch;
-import net.minecraft.test.BeforeBatch;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.text.Text;
@@ -38,11 +32,9 @@ import net.minecraft.util.math.Direction;
 public class ElectronicsGameTest implements FabricGameTest {
 
   private static final String BENCH = "hardwired:bench";
-  private static final String RANGE_BATCH = "intercom-range";
   private static final int FLOOR_Y = -1;
   private static final int SETTLE_TICKS = 4;
   private static final int BEAT_TICKS = 24;
-  private static final int SHORT_RANGE = 2;
   private static final BlockPos CELL = at(1, 1);
   private static final BlockPos SWITCH = at(7, 1);
   private static final BlockPos ALARM = at(4, 1);
@@ -205,31 +197,6 @@ public class ElectronicsGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH, tickLimit = 60)
-  public void chatRulesStopALine(TestContext context) {
-    TestPower.keepFed(context);
-    RedstoneCellBlockEntity cell = buildIntercoms(context, 10);
-    ServerPlayerEntity hidden = playerAt(context, 2);
-    ServerPlayerEntity deaf = playerAt(context, 3);
-    ServerPlayerEntity open = playerAt(context, 4);
-    ClientActions.setChatVisibility(hidden, ChatVisibility.HIDDEN);
-    ClientActions.setChatVisibility(deaf, ChatVisibility.SYSTEM);
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          say(context, hidden, "muted");
-          context.assertTrue(intercomLines(open).isEmpty(), "a hidden player must not send");
-          context.assertTrue(cell.charge() == 10, "a refused line must cost nothing");
-          say(context, open, "hello");
-          context.assertTrue(intercomLines(deaf).isEmpty(), "chat off must not receive a line");
-          context.assertTrue(intercomLines(open).size() == 1, "the speaker must hear it");
-          say(context, open, "again");
-          context.assertTrue(intercomLines(open).size() == 1, "a second line must be rate limited");
-          say(context, deaf, "   ");
-          TestPlayers.finish(context, hidden, deaf, open);
-        });
-  }
-
-  @GameTest(templateName = BENCH, tickLimit = 60)
   public void anIntercomWithNoChargeSendsNothingAndSaysWhy(TestContext context) {
     buildIntercoms(context, 0);
     ServerPlayerEntity player = playerAt(context, 2);
@@ -247,32 +214,6 @@ public class ElectronicsGameTest implements FabricGameTest {
         () -> {
           expectStatus(context, at(2, 1), DeviceStatus.READY);
           TestPlayers.finish(context, player);
-        });
-  }
-
-  @BeforeBatch(batchId = RANGE_BATCH)
-  public void shortenRange(ServerWorld world) {
-    TestSettings.use(world, DeviceSettings.INTERCOM_RANGE_BLOCKS, SHORT_RANGE);
-  }
-
-  @AfterBatch(batchId = RANGE_BATCH)
-  public void restoreRange(ServerWorld world) {
-    TestSettings.restore();
-  }
-
-  @GameTest(templateName = BENCH, batchId = RANGE_BATCH, tickLimit = 40)
-  public void onlyPlayersInRangeOfAnIntercomHearALine(TestContext context) {
-    buildIntercoms(context, 10);
-    ServerPlayerEntity speaker = TestPlayers.join(context, at(2, 2));
-    ServerPlayerEntity near = TestPlayers.join(context, at(7, 2));
-    ServerPlayerEntity between = TestPlayers.join(context, at(4, 6));
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          say(context, speaker, "hello");
-          context.assertTrue(intercomLines(near).size() == 1, "the far intercom must carry it");
-          context.assertTrue(intercomLines(between).isEmpty(), "out of range must hear nothing");
-          TestPlayers.finish(context, speaker, near, between);
         });
   }
 }

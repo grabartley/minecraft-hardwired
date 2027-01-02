@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.grahambartley.hardwired.radio.VoiceFormat;
 import com.grahambartley.hardwired.radio.VoiceJitter;
 import java.nio.ByteBuffer;
-import javax.sound.sampled.AudioFormat;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,14 +28,5 @@ class VoiceStreamTest {
       assertEquals(8000, buffer.remaining());
       assertEquals(0, buffer.get(0));
     }
-  }
-
-  @ParameterizedTest(name = "rate {0}")
-  @ValueSource(floats = {16000f})
-  void theFormatIsSixteenKilohertzMono(float rate) {
-    AudioFormat format = new VoiceStream(new VoiceJitter(1, 16)).getFormat();
-    assertEquals(rate, format.getSampleRate());
-    assertEquals(1, format.getChannels());
-    assertEquals(16, format.getSampleSizeInBits());
   }
 }

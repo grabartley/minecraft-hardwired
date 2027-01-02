@@ -1,14 +1,11 @@
 package com.grahambartley.hardwired.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.grahambartley.hardwired.phone.PhoneDirectory.Listing;
 import com.grahambartley.hardwired.phone.PhoneEntry;
-import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.stream.IntStream;
-import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -24,9 +21,7 @@ class PhoneViewPayloadTest {
   void aDirectoryUpToAFullNetworkSurvivesTheWire(int count) {
     PhoneViewPayload payload =
         new PhoneViewPayload(new BlockPos(1, 2, 3), 105, 2, listings(count), count % 2 == 0);
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    PhoneViewPayload.CODEC.encode(buffer, payload);
-    assertEquals(payload, PhoneViewPayload.CODEC.decode(buffer));
+    assertEquals(payload, PayloadWire.roundTrip(PhoneViewPayload.CODEC, payload));
   }
 
   @ParameterizedTest(name = "{0} characters")
@@ -35,7 +30,6 @@ class PhoneViewPayloadTest {
     PhoneViewPayload payload =
         new PhoneViewPayload(
             BlockPos.ORIGIN, 100, 0, List.of(new Listing(100, "a".repeat(length))), true);
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    assertThrows(RuntimeException.class, () -> PhoneViewPayload.CODEC.encode(buffer, payload));
+    PayloadWire.assertRefused(PhoneViewPayload.CODEC, payload);
   }
 }

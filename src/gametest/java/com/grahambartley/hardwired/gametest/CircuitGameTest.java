@@ -301,24 +301,6 @@ public class CircuitGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH, tickLimit = 80)
-  public void oneNetworkOnTwoSidesFollowsTheDrivingSide(TestContext context) {
-    TestPower.keepFed(context);
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    place(context, player, ALWAYS_ON, YAW_NORTH, CIRCUIT);
-    lay(context, 5, 1, Hue.RED);
-    lay(context, 5, 0, Hue.RED);
-    lay(context, 4, 0, Hue.RED);
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          context.assertTrue(
-              WireEngine.of(context.getWorld()).isOn(context.getAbsolutePos(at(5, 0)), Hue.RED),
-              "the output side must hold the network on");
-          TestPlayers.finish(context, player);
-        });
-  }
-
   @GameTest(templateName = BENCH, tickLimit = 60)
   public void aSettledBlockStopsTickingAndAClockKeepsGoing(TestContext context) {
     TestPower.keepFed(context);

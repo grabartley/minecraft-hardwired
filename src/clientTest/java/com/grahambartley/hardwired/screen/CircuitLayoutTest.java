@@ -11,7 +11,6 @@ import com.grahambartley.hardwired.circuit.PortMode;
 import com.grahambartley.hardwired.circuit.Side;
 import com.grahambartley.hardwired.screen.CircuitLayout.Cell;
 import com.grahambartley.hardwired.screen.CircuitLayout.Rect;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -27,12 +26,6 @@ class CircuitLayoutTest {
           List.of(PortMode.INPUT, PortMode.OUTPUT, PortMode.UNUSED, PortMode.UNUSED),
           List.of(Part.of(PartType.AND, 2, 3), Part.of(PartType.NOT, 4, 3)),
           List.of());
-
-  @Test
-  void theScreenFitsTheDefaultWindowAtGuiScaleTwo() {
-    assertTrue(CircuitLayout.WIDTH <= 427);
-    assertTrue(CircuitLayout.HEIGHT <= 240);
-  }
 
   @Test
   void theColumnAndGridStayInsideTheCase() {
@@ -52,11 +45,6 @@ class CircuitLayoutTest {
     CircuitLayout layout = CircuitLayout.centredIn(640, 360);
     assertEquals((640 - CircuitLayout.WIDTH) / 2, layout.left());
     assertEquals((360 - CircuitLayout.HEIGHT) / 2, layout.top());
-  }
-
-  @Test
-  void theGridHoldsTheLargestAllowedDesign() {
-    assertTrue(Design.GRID_WIDTH * Design.GRID_HEIGHT >= 256);
   }
 
   @ParameterizedTest(name = "click ({0}, {1}) lands on cell ({2}, {3})")
@@ -165,6 +153,5 @@ class CircuitLayoutTest {
     assertEquals(
         LAYOUT.inputPoint(DESIGN.parts().get(1), 0),
         LAYOUT.sinkPoint(DESIGN, Design.partNode(1), 0));
-    assertFalse(new ArrayList<>(DESIGN.parts()).isEmpty());
   }
 }

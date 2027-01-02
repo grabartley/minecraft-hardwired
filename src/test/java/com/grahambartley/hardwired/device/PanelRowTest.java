@@ -1,16 +1,13 @@
 package com.grahambartley.hardwired.device;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.grahambartley.hardwired.network.PayloadWire;
 import com.grahambartley.hardwired.wire.Hue;
-import io.netty.buffer.Unpooled;
 import java.util.Collections;
 import java.util.List;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,9 +22,8 @@ class PanelRowTest {
   @ParameterizedTest
   @EnumSource(PanelKind.class)
   void aRowSurvivesTheWire(PanelKind kind) {
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), DynamicRegistryManager.EMPTY);
-    PanelRow.LIST_PACKET_CODEC.encode(buffer, List.of(row(kind)));
-    assertEquals(List.of(row(kind)), PanelRow.LIST_PACKET_CODEC.decode(buffer));
+    assertEquals(
+        List.of(row(kind)), PayloadWire.roundTrip(PanelRow.LIST_PACKET_CODEC, List.of(row(kind))));
   }
 
   @ParameterizedTest
@@ -44,9 +40,8 @@ class PanelRowTest {
 
   @Test
   void aListOverTheLimitIsNeverSent() {
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), DynamicRegistryManager.EMPTY);
     List<PanelRow> tooMany = Collections.nCopies(PanelRow.MAX_ROWS + 1, row(PanelKind.LAMP));
-    assertThrows(RuntimeException.class, () -> PanelRow.LIST_PACKET_CODEC.encode(buffer, tooMany));
+    PayloadWire.assertRefused(PanelRow.LIST_PACKET_CODEC, tooMany);
   }
 
   @Test

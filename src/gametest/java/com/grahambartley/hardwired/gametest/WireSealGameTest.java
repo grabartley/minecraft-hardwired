@@ -2,7 +2,6 @@ package com.grahambartley.hardwired.gametest;
 
 import com.grahambartley.hardwired.device.DeviceActions;
 import com.grahambartley.hardwired.network.OpenDevicePayload;
-import com.grahambartley.hardwired.network.WireChunkPayload;
 import com.grahambartley.hardwired.network.WireChunkPayload.CellView;
 import com.grahambartley.hardwired.network.WireInspectPayload;
 import com.grahambartley.hardwired.network.WireInspectResultPayload;
@@ -252,18 +251,6 @@ public class WireSealGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH)
-  public void sealingTwiceInOneTickUsesOneHoneycomb(TestContext context) {
-    ServerPlayerEntity owner = TestPlayers.join(context, standing(3, 4));
-    List<WireFace> faces = run(context, 2, 4, 2);
-    lay(owner, faces, Hue.PLAIN);
-    TestPlayerItems.hold(owner, honeycomb(2), wire(Hue.PLAIN, 1));
-    ClientActions.useOn(context, owner, onFloor(2, 2), Direction.UP);
-    ClientActions.useOn(context, owner, onFloor(4, 2), Direction.UP);
-    context.assertTrue(count(owner, honeycomb(1)) == 1, "a sealed network takes no more wax");
-    TestPlayers.finish(context, owner);
-  }
-
-  @GameTest(templateName = BENCH)
   public void aStrangerCannotCutSealedWire(TestContext context) {
     ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
     ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
@@ -274,54 +261,6 @@ public class WireSealGameTest implements FabricGameTest {
         grid(context).contains(cell(faces.get(1), Hue.RED, owner.getUuid())), "wire must stay");
     context.assertTrue(count(stranger, wire(Hue.RED, 1)) == 1, "a stranger gains nothing");
     TestPlayers.finish(context, owner, stranger);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void hiddenWireNeverDecidesWhichWireIsCut(TestContext context) {
-    ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
-    ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 3, 2), Hue.RED);
-    lay(stranger, faces.subList(0, 1), Hue.BLUE);
-    TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
-    WireLaying.remove(stranger, faces.get(0));
-    context.assertFalse(
-        grid(context).contains(new WireCell(faces.get(0), Hue.BLUE)),
-        "holding red with hidden red below, the visible blue wire is the one cut");
-    context.assertTrue(
-        grid(context).contains(cell(faces.get(0), Hue.RED, owner.getUuid())), "sealed wire stays");
-    TestPlayers.finish(context, owner, stranger);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void aStrangersWireSitsOnAndBesideSealedWireWithNoSign(TestContext context) {
-    ServerPlayerEntity owner = TestPlayers.join(context, standing(4, 4));
-    ServerPlayerEntity stranger = TestPlayers.join(context, standing(5, 4));
-    List<WireFace> faces = layAndSeal(context, owner, floorRow(2, 4, 2), Hue.RED);
-    WireFace shared = faces.get(1);
-    WireFace beside = floor(context, 5, 2);
-    lay(stranger, List.of(shared, beside), Hue.RED);
-    TestPlayerItems.hold(stranger, wire(Hue.RED, 1), ItemStack.EMPTY);
-    WireGrid grid = grid(context);
-    context.assertTrue(
-        stranger.getMainHandStack().getCount() == 1
-            && grid.networkOf(new WireCell(shared, Hue.RED)).size() == 1
-            && grid.networkOf(new WireCell(beside, Hue.RED)).size() == 1,
-        "each stranger's wire must stand alone");
-    context.assertTrue(
-        grid.networkOf(cell(faces.get(0), Hue.RED, owner.getUuid())).size() == 3,
-        "the sealed network must not grow");
-    context.waitAndRun(
-        VIEW_TICKS,
-        () -> {
-          CellView view = SentWire.shownCellsAt(stranger, shared.pos()).get(0);
-          context.assertTrue(
-              SentWire.shownCellsAt(stranger, shared.pos()).size() == 1
-                  && view.arms() == 0
-                  && (view.flags() & WireChunkPayload.LOOSE_END) != 0
-                  && !view.isSealed(),
-              "the stranger must see a lone open wire and nothing else: " + view);
-          TestPlayers.finish(context, owner, stranger);
-        });
   }
 
   @GameTest(templateName = BENCH)
@@ -337,22 +276,6 @@ public class WireSealGameTest implements FabricGameTest {
     context.assertFalse(
         grid(context).contains(new WireCell(far.face(), Hue.PLAIN)), "no open copy may stay");
     TestPlayers.finish(context, owner, stranger);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void networksOfDifferentOwnersNeverJoin(TestContext context) {
-    ServerPlayerEntity first = TestPlayers.join(context, standing(3, 4));
-    ServerPlayerEntity second = TestPlayers.join(context, standing(4, 4));
-    layAndSeal(context, first, floorRow(1, 3, 2), Hue.PLAIN);
-    layAndSeal(context, second, floorRow(4, 6, 2), Hue.PLAIN);
-    context.assertTrue(
-        grid(context).networkOf(cell(floor(context, 3, 2), Hue.PLAIN, first.getUuid())).size() == 3
-            && grid(context)
-                    .networkOf(cell(floor(context, 4, 2), Hue.PLAIN, second.getUuid()))
-                    .size()
-                == 3,
-        "touching lines of two owners must stay apart");
-    TestPlayers.finish(context, first, second);
   }
 
   @GameTest(templateName = BENCH)

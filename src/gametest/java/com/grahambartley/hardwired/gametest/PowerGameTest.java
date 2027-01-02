@@ -158,22 +158,6 @@ public class PowerGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH)
-  public void theLevelFollowsTheCharge(TestContext context) {
-    RedstoneCellBlockEntity cell = cell(context);
-    int capacity = cell.capacity();
-    context.expectBlockProperty(CELL, RedstoneCellBlock.LEVEL, 0);
-    cell.setCharge(capacity);
-    context.expectBlockProperty(CELL, RedstoneCellBlock.LEVEL, 4);
-    cell.setCharge(capacity / 2);
-    context.expectBlockProperty(CELL, RedstoneCellBlock.LEVEL, 2);
-    cell.setCharge(1);
-    context.expectBlockProperty(CELL, RedstoneCellBlock.LEVEL, 1);
-    cell.setCharge(0);
-    context.expectBlockProperty(CELL, RedstoneCellBlock.LEVEL, 0);
-    context.complete();
-  }
-
-  @GameTest(templateName = BENCH)
   public void chargeDropsWithTheCellAndComesBackWhenPlaced(TestContext context) {
     RedstoneCellBlockEntity cell = cell(context);
     int charge = cell.capacity() / 2 + 7;

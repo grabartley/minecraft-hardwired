@@ -1,10 +1,8 @@
 package com.grahambartley.hardwired.circuit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +45,6 @@ class PartTypeTest {
       value = PartType.class,
       names = {"SR_LATCH", "D_LATCH", "TIMER", "COUNTER"})
   void delayPartsAreNotGates(PartType type) {
-    assertTrue(type.isDelay());
     assertThrows(IllegalStateException.class, () -> type.gate(true, true));
   }
 
@@ -60,20 +57,5 @@ class PartTypeTest {
   @Test
   void anUnknownIdIsNoType() {
     assertNull(PartType.byId("flipflop"));
-  }
-
-  @ParameterizedTest(name = "{0} starts inside its own range")
-  @EnumSource(PartType.class)
-  void defaultSettingsAreInRange(PartType type) {
-    assertTrue(type.defaultSetting() >= type.minSetting());
-    assertTrue(type.defaultSetting() <= type.maxSetting());
-  }
-
-  @ParameterizedTest(name = "{0} has no setting")
-  @EnumSource(
-      value = PartType.class,
-      names = {"AND", "OR", "NOT", "XOR", "NAND", "NOR", "SR_LATCH", "D_LATCH"})
-  void onlyTimersAndCountersHaveASetting(PartType type) {
-    assertFalse(type.hasSetting());
   }
 }

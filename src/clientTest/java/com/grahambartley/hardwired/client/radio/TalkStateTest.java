@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.grahambartley.hardwired.client.radio.TalkState.CaptureStep;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -81,13 +82,12 @@ class TalkStateTest {
     }
   }
 
-  @ParameterizedTest(name = "every {0} ticks")
-  @ValueSource(ints = {10})
-  void aHeldPressAsksAgainEveryTenTicksWhileTheMicIsFree(int every) {
+  @Test
+  void aHeldPressAsksAgainEveryTenTicksWhileTheMicIsFree() {
     TalkState state = new TalkState();
     state.press(true);
     for (int round = 0; round < 3; round++) {
-      for (int i = 1; i < every; i++) {
+      for (int i = 1; i < 10; i++) {
         assertFalse(state.askAgain(true));
       }
       assertTrue(state.askAgain(true));

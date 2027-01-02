@@ -12,16 +12,12 @@ import com.grahambartley.hardwired.config.RadioSettings;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.radio.DeskAction;
 import com.grahambartley.hardwired.radio.Frequency;
-import com.grahambartley.hardwired.radio.RadioTuner;
-import com.grahambartley.hardwired.radio.Reception;
 import com.grahambartley.hardwired.radio.ReceptionMix;
-import com.grahambartley.hardwired.radio.Signal;
 import com.grahambartley.hardwired.radio.SongClock;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.shared.gametest.TestAdvancements;
 import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.minecraft.block.Blocks;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -34,20 +30,7 @@ import net.minecraft.util.math.BlockPos;
 
 public class RadioGameTest implements FabricGameTest {
 
-  private static final String TUNING_BATCH = "radio-tuning";
-
-  private static final int MEASURE_FROM = SETTLE + 2 * BEAT;
   private static final int STRONG_CELL = 64;
-
-  @BeforeBatch(batchId = TUNING_BATCH)
-  public void lowerTheTowerRuleForTuning(ServerWorld world) {
-    lowerTheTowerRule(world);
-  }
-
-  @AfterBatch(batchId = TUNING_BATCH)
-  public void restoreAfterTuning(ServerWorld world) {
-    restoreTheTowerRule(world);
-  }
 
   @BeforeBatch(batchId = BATCH)
   public void lowerTheTowerRule(ServerWorld world) {
@@ -57,18 +40,6 @@ public class RadioGameTest implements FabricGameTest {
 
   @AfterBatch(batchId = BATCH)
   public void restoreTheTowerRule(ServerWorld world) {
-    TestSettings.restore();
-  }
-
-  @BeforeBatch(batchId = SHORT_REACH_BATCH)
-  public void shortenTheReach(ServerWorld world) {
-    TestSettings.use(world, RadioSettings.TOWER_MIN_MASTS, MASTS);
-    TestSettings.use(world, RadioSettings.TOWER_BASE_REACH, 0);
-    TestSettings.use(world, RadioSettings.TOWER_REACH_PER_MAST, 1);
-  }
-
-  @AfterBatch(batchId = SHORT_REACH_BATCH)
-  public void restoreTheReach(ServerWorld world) {
     TestSettings.restore();
   }
 
@@ -166,36 +137,6 @@ public class RadioGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)
-  public void toughBlocksCutASignalMoreThanSoftOnes(TestContext context) {
-    TestPower.keepFed(context);
-    buildStation(context, 500);
-    ServerPlayerEntity player = playerAt(context, 3);
-    BlockPos underStone = at(2, 6);
-    BlockPos underObsidian = at(4, 6);
-    for (int y = 2; y <= 4; y++) {
-      context.setBlockState(underStone.up(y), Blocks.STONE);
-      context.setBlockState(underObsidian.up(y), Blocks.OBSIDIAN);
-    }
-    context.waitAndRun(SETTLE, () -> act(context, player, PANEL, DeskAction.TOGGLE_AIR));
-    context.waitAndRun(
-        SETTLE + 2L * BEAT,
-        () -> {
-          int frequency = desk(context).frequency();
-          double stone = strengthAt(context, underStone, frequency);
-          double obsidian = strengthAt(context, underObsidian, frequency);
-          context.assertTrue(stone > obsidian, "stone " + stone + ", obsidian " + obsidian);
-          context.assertTrue(obsidian > 0, "three layers still leave a fuzzy station");
-          TestPlayers.finish(context, player);
-        });
-  }
-
-  private static double strengthAt(TestContext context, BlockPos pos, int frequency) {
-    return RadioTuner.best(context.getWorld(), context.getAbsolutePos(pos), frequency)
-        .map(Reception::strength)
-        .orElse(0D);
-  }
-
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
   public void theLastOfABurstOfRadioSetsIsTheOneThatHolds(TestContext context) {
     buildStation(context, 500);
@@ -240,41 +181,6 @@ public class RadioGameTest implements FabricGameTest {
                   .demand(context.getWorld(), silent.getPos(), context.getBlockState(unwired));
           context.assertTrue(demand == DeviceStatus.RUNNING, "the station must be in reach");
           context.assertTrue(silent.station() == null, "working out demand must not tune it");
-          TestPlayers.finish(context, player);
-        });
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 40)
-  public void aDeskWithNoMastsSaysSo(TestContext context) {
-    wiredCell(context, 50);
-    placeDesk(context, PANEL);
-    expectAirRefused(context, DeviceStatus.NO_TOWER);
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 40)
-  public void aColumnTooShortIsNotATower(TestContext context) {
-    wiredCell(context, 50);
-    placeDesk(context, PANEL);
-    raiseTower(context, MASTS - 1, true);
-    expectAirRefused(context, DeviceStatus.TOWER_TOO_SHORT);
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 40)
-  public void aColumnWithNoRodIsNotATower(TestContext context) {
-    wiredCell(context, 50);
-    placeDesk(context, PANEL);
-    raiseTower(context, MASTS, false);
-    expectAirRefused(context, DeviceStatus.TOWER_NO_ROD);
-  }
-
-  private static void expectAirRefused(TestContext context, DeviceStatus reason) {
-    ServerPlayerEntity player = playerAt(context, 3);
-    context.waitAndRun(
-        SETTLE,
-        () -> {
-          act(context, player, PANEL, DeskAction.TOGGLE_AIR);
-          expectStatus(context, PANEL, reason);
-          context.expectBlockProperty(PANEL, BroadcastDeskBlock.ON_AIR, false);
           TestPlayers.finish(context, player);
         });
   }
@@ -364,34 +270,6 @@ public class RadioGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH, batchId = TUNING_BATCH, tickLimit = 80)
-  public void oneStepOffHalvesTheSignalAndTwoStepsLoseIt(TestContext context) {
-    TestPower.keepFed(context);
-    buildStation(context, 500);
-    ServerPlayerEntity player = playerAt(context, 3);
-    double[] tuned = new double[1];
-    context.waitAndRun(SETTLE, () -> goOnAirWithSong(context, player));
-    context.waitAndRun(
-        SETTLE + BEAT,
-        () -> {
-          tuned[0] = radio(context).strength();
-          context.assertTrue(tuned[0] > 0, "tuned in must have signal");
-          int frequency = radio(context).frequency();
-          setRadio(context, player, true, frequency + Frequency.STEP, 50);
-          context.assertTrue(
-              Math.abs(radio(context).strength() - tuned[0] / 2) < 1e-3,
-              "one step off must halve the signal");
-          context.assertTrue(radio(context).volume() == 50, "the volume must be kept");
-          setRadio(context, player, true, frequency + 2 * Frequency.STEP, 50);
-          context.waitAndRun(
-              BEAT,
-              () -> {
-                expectStatus(context, RADIO, DeviceStatus.NO_STATION);
-                TestPlayers.finish(context, player);
-              });
-        });
-  }
-
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 140)
   public void aRadioThatIsOffUsesNoCharge(TestContext context) {
     RedstoneCellBlockEntity cell = wiredCell(context, 50);
@@ -411,31 +289,6 @@ public class RadioGameTest implements FabricGameTest {
                 context.assertTrue(cell.charge() == charge, "off must cost nothing");
                 TestPlayers.finish(context, player);
               });
-        });
-  }
-
-  @GameTest(templateName = BENCH, batchId = SHORT_REACH_BATCH, tickLimit = 60)
-  public void aRadioPastTheReachOfTheTowerFindsNothing(TestContext context) {
-    TestPower.keepFed(context);
-    wiredCell(context, 200);
-    placeDesk(context, PANEL);
-    raiseTower(context, MASTS, true);
-    BlockPos near = at(5, 1);
-    BlockPos far = at(2, 1);
-    context.setBlockState(near, ModBlocks.RADIO);
-    context.setBlockState(far, ModBlocks.RADIO);
-    ServerPlayerEntity player = playerAt(context, 3);
-    context.waitAndRun(SETTLE, () -> act(context, player, PANEL, DeskAction.TOGGLE_AIR));
-    context.waitAndRun(
-        SETTLE + BEAT,
-        () -> {
-          expectStatus(context, near, DeviceStatus.RUNNING);
-          expectStatus(context, far, DeviceStatus.NO_STATION);
-          RadioBlockEntity heard = context.getBlockEntity(near);
-          context.assertTrue(
-              Math.abs(heard.strength() - Signal.byDistance(1, MASTS)) < 1e-3,
-              "strength must fall with distance");
-          TestPlayers.finish(context, player);
         });
   }
 

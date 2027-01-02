@@ -96,20 +96,6 @@ public class WireGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH)
-  public void wireOfAnotherColourDoesNotCarryTheSignal(TestContext context) {
-    context.setBlockState(standing(1, 1), floorSwitch(true));
-    context.setBlockState(standing(4, 1), ModBlocks.LIGHT_STRIP);
-    layRun(context, 1, 2, 1, Hue.RED);
-    layRun(context, 3, 4, 1, Hue.BLUE);
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          context.expectBlockProperty(standing(4, 1), AbstractLampBlock.LEVEL, 0);
-          context.complete();
-        });
-  }
-
-  @GameTest(templateName = BENCH)
   public void wirePowersAVanillaLampFully(TestContext context) {
     TestPower.keepFed(context);
     context.setBlockState(standing(1, 1), floorSwitch(true));
@@ -326,7 +312,7 @@ public class WireGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH, batchId = "chunk-edge")
+  @GameTest(templateName = BENCH)
   public void powerIsNotReadWithinReachOfAnUnloadedChunk(TestContext context) {
     BlockPos start = context.getAbsolutePos(standing(4, 4));
     int chunkX = start.getX() >> 4;

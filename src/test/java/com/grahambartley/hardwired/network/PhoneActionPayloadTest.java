@@ -1,12 +1,9 @@
 package com.grahambartley.hardwired.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.grahambartley.hardwired.device.IntercomLine;
-import io.netty.buffer.Unpooled;
 import java.util.stream.Stream;
-import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -25,16 +22,13 @@ class PhoneActionPayloadTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("actions")
   void everyActionSurvivesTheWire(PhoneActionPayload payload) {
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    PhoneActionPayload.CODEC.encode(buffer, payload);
-    assertEquals(payload, PhoneActionPayload.CODEC.decode(buffer));
+    assertEquals(payload, PayloadWire.roundTrip(PhoneActionPayload.CODEC, payload));
   }
 
   @ParameterizedTest(name = "{0} characters")
   @ValueSource(ints = {IntercomLine.MAX_LENGTH + 1, 4096})
   void aLineOverTheLimitIsRefused(int length) {
     PhoneActionPayload payload = PhoneActionPayload.say(BlockPos.ORIGIN, "a".repeat(length));
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    assertThrows(RuntimeException.class, () -> PhoneActionPayload.CODEC.encode(buffer, payload));
+    PayloadWire.assertRefused(PhoneActionPayload.CODEC, payload);
   }
 }

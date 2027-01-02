@@ -8,9 +8,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class CircuitPortTest {
 
-  @ParameterizedTest(name = "{0} shows as {1}")
-  @CsvSource({"UNUSED, unused", "INPUT, input", "OUTPUT, output"})
-  void portsNameTheBlockstateValues(PortMode mode, String name) {
-    assertEquals(name, CircuitPort.of(mode).asString());
+  @ParameterizedTest(name = "a side set to {0} shows {1}")
+  @CsvSource({"UNUSED,UNUSED", "INPUT,INPUT", "OUTPUT,OUTPUT"})
+  void aPortShowsTheModeOfItsSide(PortMode mode, CircuitPort port) {
+    assertEquals(port, CircuitPort.of(mode));
   }
 }

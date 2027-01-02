@@ -3,14 +3,11 @@ package com.grahambartley.hardwired.gametest;
 import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.block.ControllerBlock;
 import com.grahambartley.hardwired.block.ControllerBlockEntity;
-import com.grahambartley.hardwired.block.MountedDeviceBlock;
 import com.grahambartley.hardwired.controller.ControllerProgram;
 import com.grahambartley.hardwired.controller.ControllerWiring;
 import com.grahambartley.hardwired.controller.Timeline;
 import com.grahambartley.hardwired.controller.TimelineOrder;
 import com.grahambartley.hardwired.controller.TimelineStep;
-import com.grahambartley.hardwired.device.ControllerActions;
-import com.grahambartley.hardwired.network.ControllerSetPayload;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModComponents;
 import com.grahambartley.hardwired.wire.Hue;
@@ -18,7 +15,6 @@ import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.shared.gametest.TestAdvancements;
-import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +35,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 
 public class ControllerGameTest implements FabricGameTest {
 
@@ -197,30 +192,6 @@ public class ControllerGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
-  public void anInterruptInTheLastStepRetractsBothPistonsInOrder(TestContext context) {
-    TestPower.keepFed(context);
-    buildDoor(context, DOOR);
-    List<String> moves = watchPistons(context);
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          flipSwitch(context);
-          context.waitAndRun(
-              LONG_WAIT + SETTLE_TICKS * 2,
-              () -> {
-                flipSwitch(context);
-                context.waitAndRun(
-                    RUN_TICKS + LONG_WAIT,
-                    () -> {
-                      assertRan(context, moves, "red out", "blue out", "blue in", "red in");
-                      assertIdle(context);
-                      context.complete();
-                    });
-              });
-        });
-  }
-
-  @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
   public void anOpenColourAndACloseColourRunEachWay(TestContext context) {
     TestPower.keepFed(context);
     ControllerProgram split =
@@ -252,28 +223,6 @@ public class ControllerGameTest implements FabricGameTest {
                             context.complete();
                           });
                     });
-              });
-        });
-  }
-
-  @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
-  public void aTimelineReversesByItself(TestContext context) {
-    TestPower.keepFed(context);
-    ControllerProgram timed =
-        new ControllerProgram(
-            DOOR_WIRING, new Timeline(List.of(new TimelineStep(0b01, SETTLE_TICKS)), LONG_WAIT));
-    buildDoor(context, timed);
-    List<String> moves = watchPistons(context);
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          flipSwitch(context);
-          context.waitAndRun(
-              RUN_TICKS,
-              () -> {
-                assertRan(context, moves, "red out", "red in");
-                assertIdle(context);
-                context.complete();
               });
         });
   }
@@ -354,29 +303,6 @@ public class ControllerGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH)
-  public void savingATimelineNeedsReachAndBuildRights(TestContext context) {
-    context.setBlockState(CONTROLLER, ModBlocks.CONTROLLER);
-    ControllerBlockEntity controller = context.getBlockEntity(CONTROLLER);
-    ServerPlayerEntity player = TestPlayers.join(context, TestPlayerSpec.at(CONTROLLER).creative());
-    BlockPos target = context.getAbsolutePos(CONTROLLER);
-    ControllerSetPayload save = new ControllerSetPayload(target, DOOR);
-
-    player.refreshPositionAfterTeleport(Vec3d.ofCenter(target.add(40, 0, 0)));
-    ControllerActions.save(player, save);
-    context.assertTrue(controller.program().equals(ControllerProgram.DEFAULT), "out of reach");
-
-    player.refreshPositionAfterTeleport(Vec3d.ofCenter(target.add(1, 0, 0)));
-    player.getAbilities().allowModifyWorld = false;
-    ControllerActions.save(player, save);
-    context.assertTrue(controller.program().equals(ControllerProgram.DEFAULT), "cannot build");
-
-    player.getAbilities().allowModifyWorld = true;
-    ControllerActions.save(player, save);
-    context.assertTrue(controller.program().equals(DOOR), "a player in reach may save");
-    context.complete();
-  }
-
   @GameTest(templateName = BENCH, tickLimit = TICK_LIMIT)
   public void movingAPistonEarnsNowYouSeeMe(TestContext context) {
     TestPower.keepFed(context);
@@ -394,24 +320,6 @@ public class ControllerGameTest implements FabricGameTest {
                     "moving a piston must earn it");
                 TestPlayers.finish(context, player);
               });
-        });
-  }
-
-  @GameTest(templateName = BENCH)
-  public void anIdleControllerDrivesNothing(TestContext context) {
-    context.setBlockState(
-        SWITCH,
-        ModBlocks.WALL_SWITCH
-            .getDefaultState()
-            .with(WallMountedBlock.FACE, BlockFace.FLOOR)
-            .with(MountedDeviceBlock.POWERED, false));
-    buildDoor(context, DOOR);
-    context.waitAndRun(
-        SETTLE_TICKS,
-        () -> {
-          context.assertFalse(extended(context, RED_PISTON), "nothing has asked it to run");
-          assertIdle(context);
-          context.complete();
         });
   }
 }

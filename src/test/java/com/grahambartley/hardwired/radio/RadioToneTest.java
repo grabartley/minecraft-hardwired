@@ -29,9 +29,13 @@ class RadioToneTest {
   }
 
   private static double gainAt(double hertz, double level, int rate) {
+    return gainAt(hertz, level, rate, RadioTone.Band.RADIO);
+  }
+
+  private static double gainAt(double hertz, double level, int rate, RadioTone.Band band) {
     double[] in = sine(hertz, level, rate);
     double[] out = new double[in.length];
-    RadioTone tone = new RadioTone(rate, 1, RadioTone.Band.RADIO);
+    RadioTone tone = new RadioTone(rate, 1, band);
     for (int i = 0; i < in.length; i++) {
       out[i] = tone.shape(0, in[i]);
     }
@@ -81,19 +85,8 @@ class RadioToneTest {
   @ParameterizedTest(name = "{0} Hz")
   @CsvSource({"150,true", "5000,true", "1000,false"})
   void aTelephoneLineSoundsThinnerThanARadio(double hertz, boolean thinner) {
-    double radio = bandGain(hertz, RadioTone.Band.RADIO);
-    double telephone = bandGain(hertz, RadioTone.Band.TELEPHONE);
+    double radio = gainAt(hertz, QUIET, 16000, RadioTone.Band.RADIO);
+    double telephone = gainAt(hertz, QUIET, 16000, RadioTone.Band.TELEPHONE);
     assertEquals(thinner, telephone < radio * 0.8, "radio " + radio + " telephone " + telephone);
-  }
-
-  private static double bandGain(double hertz, RadioTone.Band band) {
-    int rate = 16000;
-    double[] in = sine(hertz, QUIET, rate);
-    double[] out = new double[in.length];
-    RadioTone tone = new RadioTone(rate, 1, band);
-    for (int i = 0; i < in.length; i++) {
-      out[i] = tone.shape(0, in[i]);
-    }
-    return loudness(out, rate) / loudness(in, rate);
   }
 }

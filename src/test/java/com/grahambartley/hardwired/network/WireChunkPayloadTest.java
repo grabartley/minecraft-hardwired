@@ -4,12 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.grahambartley.hardwired.network.WireChunkPayload.CellView;
 import com.grahambartley.hardwired.network.WireChunkPayload.MarkView;
-import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -41,8 +39,6 @@ class WireChunkPayloadTest {
             7L,
             List.of(new CellView(5L, 1, 2, WireChunkPayload.SEALED, arms)),
             List.of(new MarkView(6L, true)));
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    WireChunkPayload.CODEC.encode(buffer, payload);
-    assertEquals(payload, WireChunkPayload.CODEC.decode(buffer));
+    assertEquals(payload, PayloadWire.roundTrip(WireChunkPayload.CODEC, payload));
   }
 }

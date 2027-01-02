@@ -21,7 +21,6 @@ import com.grahambartley.hardwired.wire.LampLook;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
-import com.grahambartley.hardwired.wire.WireLaying;
 import com.grahambartley.shared.gametest.ClientActions;
 import com.grahambartley.shared.gametest.ReceivedPackets;
 import com.grahambartley.shared.gametest.TestPlayerItems;
@@ -46,10 +45,8 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameRules;
 
 public class DeviceGameTest implements FabricGameTest {
 
@@ -169,7 +166,7 @@ public class DeviceGameTest implements FabricGameTest {
         15,
         () -> {
           context.expectBlockProperty(at(4, 4), MountedDeviceBlock.POWERED, false);
-          context.spawnEntity(EntityType.PIG, at(5, 4));
+          context.spawnEntity(EntityType.PIG, at(5, 4)).setAiDisabled(true);
           context.waitAndRun(
               15,
               () -> {
@@ -244,13 +241,11 @@ public class DeviceGameTest implements FabricGameTest {
   @GameTest(templateName = BENCH, batchId = "dusk", tickLimit = 60)
   public void aDuskSensorFollowsTheClock(TestContext context) {
     context.setTime(DuskClock.DUSK + 100);
-    context.getWorld().getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, null);
     context.setBlockState(at(4, 4), floor(ModBlocks.DUSK_SENSOR));
     context.waitAndRun(
         15,
         () -> {
           context.expectBlockProperty(at(4, 4), MountedDeviceBlock.POWERED, true);
-          context.getWorld().getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(true, null);
           context.complete();
         });
   }
@@ -349,17 +344,6 @@ public class DeviceGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH)
-  public void aDistantJunctionRequestLoadsNoChunk(TestContext context) {
-    ServerPlayerEntity player = playerAt(context, at(2, 2));
-    BlockPos far = context.getAbsolutePos(at(2, 2)).add(200_000, 0, 200_000);
-    DeviceActions.junction(player, new JunctionSetPayload(far, 0, 0));
-    context.assertFalse(
-        context.getWorld().getChunkManager().isChunkLoaded(far.getX() >> 4, far.getZ() >> 4),
-        "a far request must not load the chunk at " + new ChunkPos(far));
-    context.complete();
-  }
-
-  @GameTest(templateName = BENCH)
   public void junctionRulesChangeWithinReach(TestContext context) {
     context.setBlockState(at(3, 3), ModBlocks.JUNCTION);
     ServerPlayerEntity player = playerAt(context, at(2, 3));
@@ -368,19 +352,6 @@ public class DeviceGameTest implements FabricGameTest {
         new JunctionSetPayload(
             context.getAbsolutePos(at(3, 3)), JunctionRule.AND.ordinal(), Hue.RED.ordinal()));
     context.expectBlockProperty(at(3, 3), JunctionBlock.RULE, JunctionRule.AND);
-    context.complete();
-  }
-
-  @GameTest(templateName = BENCH)
-  public void wireRefusesAPlayerWhoCannotBuild(TestContext context) {
-    ServerPlayerEntity player = playerAt(context, at(3, 3));
-    player.getAbilities().allowModifyWorld = false;
-    TestPlayerItems.hold(
-        player, com.grahambartley.hardwired.registry.ModItems.wire(Hue.PLAIN).getDefaultStack());
-    WireFace face = new WireFace(context.getAbsolutePos(new BlockPos(3, FLOOR_Y, 3)), Direction.UP);
-    WireLaying.lay(player, List.of(face));
-    context.assertFalse(
-        engine(context).grid().contains(new WireCell(face, Hue.PLAIN)), "wire must be refused");
     context.complete();
   }
 

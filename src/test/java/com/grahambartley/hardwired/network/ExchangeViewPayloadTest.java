@@ -1,15 +1,12 @@
 package com.grahambartley.hardwired.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.grahambartley.hardwired.phone.PartyLines;
 import com.grahambartley.hardwired.phone.PhoneEntry;
 import com.grahambartley.hardwired.phone.PhoneNumbering;
-import io.netty.buffer.Unpooled;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -36,9 +33,7 @@ class ExchangeViewPayloadTest {
   @CsvSource({"0,0", "1,8", "40,50", "400,50"})
   void aBoardSurvivesTheWire(int lines, int nameLength) {
     ExchangeViewPayload payload = view(lines, nameLength);
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    ExchangeViewPayload.CODEC.encode(buffer, payload);
-    assertEquals(payload, ExchangeViewPayload.CODEC.decode(buffer));
+    assertEquals(payload, PayloadWire.roundTrip(ExchangeViewPayload.CODEC, payload));
   }
 
   static Stream<Arguments> overLimits() {
@@ -49,7 +44,6 @@ class ExchangeViewPayloadTest {
   @MethodSource("overLimits")
   void aBoardOverTheLimitsIsRefused(int lines, int nameLength) {
     ExchangeViewPayload payload = view(lines, nameLength);
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    assertThrows(RuntimeException.class, () -> ExchangeViewPayload.CODEC.encode(buffer, payload));
+    PayloadWire.assertRefused(ExchangeViewPayload.CODEC, payload);
   }
 }

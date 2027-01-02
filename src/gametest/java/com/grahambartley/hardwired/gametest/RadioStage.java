@@ -42,7 +42,6 @@ final class RadioStage {
 
   static final String BENCH = "hardwired:bench";
   static final String BATCH = "radio";
-  static final String SHORT_REACH_BATCH = "radio-short-reach";
   static final int FLOOR_Y = -1;
   static final int SETTLE = 4;
   static final int BEAT = 24;

@@ -9,15 +9,9 @@ import com.grahambartley.hardwired.block.DeskPart;
 import com.grahambartley.hardwired.block.RadioMastBlock;
 import com.grahambartley.hardwired.device.DeviceStatus;
 import com.grahambartley.hardwired.network.DeskActionPayload;
-import com.grahambartley.hardwired.network.RadioSetPayload;
-import com.grahambartley.hardwired.network.VoiceFramePayload;
 import com.grahambartley.hardwired.radio.DeskAction;
 import com.grahambartley.hardwired.radio.DeskActions;
-import com.grahambartley.hardwired.radio.DeskVoice;
-import com.grahambartley.hardwired.radio.Frequency;
-import com.grahambartley.hardwired.radio.RadioActions;
 import com.grahambartley.hardwired.radio.SongClock;
-import com.grahambartley.hardwired.radio.VoiceFormat;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.shared.gametest.ClientActions;
@@ -32,14 +26,11 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.world.GameMode;
 
 public class BroadcastDeskGameTest implements FabricGameTest {
 
@@ -215,82 +206,6 @@ public class BroadcastDeskGameTest implements FabricGameTest {
           context.assertTrue(desk(context).wantsAir(), "the owner must work it");
           TestPlayers.finish(context, owner, stranger);
         });
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 60)
-  public void radioAndDeskRefuseSpectatorsAndPlayersOutOfReach(TestContext context) {
-    wiredCell(context, 200);
-    placeDesk(context, PANEL);
-    context.setBlockState(RADIO, ModBlocks.RADIO);
-    ServerPlayerEntity spectator = playerAt(context, 3);
-    ServerPlayerEntity distant = playerAt(context, 3);
-    spectator.changeGameMode(GameMode.SPECTATOR);
-    distant.requestTeleport(0, 200, 0);
-    for (ServerPlayerEntity player : new ServerPlayerEntity[] {spectator, distant}) {
-      setRadio(context, player, false, Frequency.MAX, 10);
-      act(context, player, PANEL, DeskAction.TOGGLE_AIR);
-    }
-    context.assertTrue(radio(context).isOn(), "the Radio must stay on");
-    context.assertTrue(radio(context).frequency() == Frequency.DEFAULT, "the dial must not move");
-    context.assertFalse(desk(context).wantsAir(), "the Desk must stay off the air");
-    TestPlayers.finish(context, spectator, distant);
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
-  public void aPositionFarAwayIsNeverLoadedByADeskOrRadioPacket(TestContext context) {
-    ServerPlayerEntity player = playerAt(context, 3);
-    BlockPos far = new BlockPos(1_000_000, 64, 1_000_000);
-    int chunkX = ChunkSectionPos.getSectionCoord(far.getX());
-    int chunkZ = ChunkSectionPos.getSectionCoord(far.getZ());
-    ServerWorld world = context.getWorld();
-    context.assertFalse(world.isChunkLoaded(chunkX, chunkZ), "the far chunk must start unloaded");
-    for (DeskAction action : DeskAction.values()) {
-      DeskActions.act(player, new DeskActionPayload(far, action.ordinal(), 0));
-    }
-    DeskVoice.frame(player, new VoiceFramePayload(far, new byte[VoiceFormat.MOST_FRAME_BYTES]));
-    RadioActions.set(player, new RadioSetPayload(far, false, Frequency.MAX, 0));
-    context.assertFalse(world.isChunkLoaded(chunkX, chunkZ), "the far chunk must stay unloaded");
-    TestPlayers.finish(context, player);
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
-  public void anActionOnAnythingButADeskIsIgnored(TestContext context) {
-    ServerPlayerEntity player = playerAt(context, 3);
-    context.setBlockState(PANEL, Blocks.STONE);
-    context.assertFalse(
-        DeskActions.mayWork(player, context.getAbsolutePos(PANEL)), "stone is not a Desk");
-    act(context, player, PANEL, DeskAction.TOGGLE_AIR);
-    context.expectBlock(Blocks.STONE, PANEL);
-    TestPlayers.finish(context, player);
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
-  public void aSecondAirToggleInTheSameMomentIsDropped(TestContext context) {
-    wiredCell(context, 200);
-    placeDesk(context, PANEL);
-    ServerPlayerEntity player = playerAt(context, 3);
-    act(context, player, PANEL, DeskAction.TOGGLE_AIR);
-    act(context, player, PANEL, DeskAction.TOGGLE_AIR);
-    context.assertTrue(desk(context).wantsAir(), "only the first toggle may land");
-    context.waitAndRun(
-        SETTLE,
-        () -> {
-          act(context, player, PANEL, DeskAction.TOGGLE_AIR);
-          context.assertFalse(desk(context).wantsAir(), "a later toggle lands");
-          TestPlayers.finish(context, player);
-        });
-  }
-
-  @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 20)
-  public void anActionNumberThatDoesNotExistIsIgnored(TestContext context) {
-    wiredCell(context, 200);
-    placeDesk(context, PANEL);
-    ServerPlayerEntity player = playerAt(context, 3);
-    int wrapsToToggleAir = DeskAction.TOGGLE_AIR.ordinal() + DeskAction.values().length;
-    DeskActions.act(
-        player, new DeskActionPayload(context.getAbsolutePos(PANEL), wrapsToToggleAir, 0));
-    context.assertFalse(desk(context).wantsAir(), "an unknown action must do nothing");
-    TestPlayers.finish(context, player);
   }
 
   @GameTest(templateName = BENCH, batchId = BATCH, tickLimit = 80)

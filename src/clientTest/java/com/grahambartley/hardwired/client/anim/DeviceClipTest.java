@@ -3,6 +3,7 @@ package com.grahambartley.hardwired.client.anim;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -47,11 +48,10 @@ class DeviceClipTest {
         new float[] {-1, 2, 3}, DeviceClip.parse(CLIP).sample("pin", seconds).position());
   }
 
-  @ParameterizedTest(name = "molang text reads as zero, z {0}")
-  @CsvSource({"5"})
-  void molangReadsAsZero(float z) {
+  @Test
+  void molangReadsAsZero() {
     assertArrayEquals(
-        new float[] {-0F, -0F, z}, DeviceClip.parse(CLIP).sample("molang", 0).rotation());
+        new float[] {-0F, -0F, 5F}, DeviceClip.parse(CLIP).sample("molang", 0).rotation());
   }
 
   @ParameterizedTest(name = "length {1} from {0}")
