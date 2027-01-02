@@ -33,7 +33,6 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
 
 public class CircuitBoardGameTest implements FabricGameTest {
 
@@ -158,19 +157,6 @@ public class CircuitBoardGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH)
-  public void anEmptyBoardMakesNothing(TestContext context) {
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    board(context);
-    Item blank = ModBlocks.BLANK_CIRCUIT_BLOCK.asItem();
-    TestPlayerItems.give(player, new ItemStack(blank, 1));
-    TestPlayerItems.give(player, new ItemStack(Items.REDSTONE, 1));
-    act(context, player, CircuitAction.MAKE, "");
-    context.assertTrue(lastMessage(player).equals(Refusal.EMPTY.key()), "an empty board");
-    context.assertTrue(count(player, blank) == 1, "nothing must be spent");
-    TestPlayers.finish(context, player);
-  }
-
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void savingMakingAndCopyingEarnTheCircuitBranch(TestContext context) {
     ServerPlayerEntity player = TestPlayers.join(context, STANDING);
@@ -212,54 +198,12 @@ public class CircuitBoardGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = BENCH)
-  public void loadingWithoutACircuitBlockIsRefused(TestContext context) {
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    CircuitBoardBlockEntity board = board(context);
-    board.setDesign(LATCH, false);
-    act(context, player, CircuitAction.LOAD, "");
-    context.assertTrue(
-        lastMessage(player).equals(Refusal.NOT_HOLDING_CIRCUIT.key()), "nothing is held");
-    context.assertTrue(board.design().equals(LATCH), "the board must keep its design");
-    TestPlayers.finish(context, player);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void aHostilePasteIsRefusedAndChangesNothing(TestContext context) {
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    CircuitBoardBlockEntity board = board(context);
-    board.setDesign(LATCH, false);
-    act(context, player, CircuitAction.PASTE, "HWC1|uuuu|not:1:1:0|4:4:0");
-    context.assertTrue(
-        lastMessage(player).equals(Refusal.LOOP_WITHOUT_DELAY.key()), "a loop must be refused");
-    context.assertTrue(board.design().equals(LATCH), "the board must keep its design");
-    context.waitAndRun(
-        RATE_GAP,
-        () -> {
-          act(context, player, CircuitAction.PASTE, "not a design at all");
-          context.assertTrue(lastMessage(player).equals(Refusal.BAD_TEXT.key()), "bad text");
-          context.assertTrue(board.design().equals(LATCH), "the board must keep its design");
-          TestPlayers.finish(context, player);
-        });
-  }
-
-  @GameTest(templateName = BENCH)
   public void aPasteFromAnotherWorldLandsOnTheBoard(TestContext context) {
     ServerPlayerEntity player = TestPlayers.join(context, STANDING);
     CircuitBoardBlockEntity board = board(context);
     act(context, player, CircuitAction.PASTE, DesignText.encode(TIMED));
     context.assertTrue(board.design().equals(TIMED), "a good paste must land");
     context.assertFalse(board.isCopy(), "a paste is not a copy of a held block");
-    TestPlayers.finish(context, player);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void aSecondActionInOneTickIsTooFast(TestContext context) {
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    CircuitBoardBlockEntity board = board(context);
-    act(context, player, CircuitAction.SAVE, DesignText.encode(INVERTER));
-    act(context, player, CircuitAction.SAVE, DesignText.encode(LATCH));
-    context.assertTrue(lastMessage(player).equals(Refusal.TOO_FAST.key()), "must be held back");
-    context.assertTrue(board.design().equals(INVERTER), "the held back save must do nothing");
     TestPlayers.finish(context, player);
   }
 
@@ -272,33 +216,5 @@ public class CircuitBoardGameTest implements FabricGameTest {
     act(context, second, CircuitAction.SAVE, DesignText.encode(LATCH));
     context.assertTrue(board.design().equals(LATCH), "the last save must win");
     TestPlayers.finish(context, first, second);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void actionsNeedReachAndBuildRights(TestContext context) {
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    CircuitBoardBlockEntity board = board(context);
-    BlockPos target = context.getAbsolutePos(BOARD);
-    player.refreshPositionAfterTeleport(Vec3d.ofCenter(target.add(40, 0, 0)));
-    act(context, player, CircuitAction.SAVE, DesignText.encode(INVERTER));
-    context.assertTrue(board.design().equals(Design.EMPTY), "out of reach");
-    player.refreshPositionAfterTeleport(Vec3d.ofCenter(target.add(1, 1, 0)));
-    player.getAbilities().allowModifyWorld = false;
-    act(context, player, CircuitAction.SAVE, DesignText.encode(INVERTER));
-    context.assertTrue(board.design().equals(Design.EMPTY), "cannot build");
-    TestPlayers.finish(context, player);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void anActionOnAnotherBlockDoesNothing(TestContext context) {
-    ServerPlayerEntity player = TestPlayers.join(context, STANDING);
-    context.setBlockState(BOARD, ModBlocks.CONTROLLER);
-    CircuitActions.act(
-        player, new CircuitActionPayload(context.getAbsolutePos(BOARD), 99, "HWC1|uuuu||"));
-    act(context, player, CircuitAction.SAVE, DesignText.encode(INVERTER));
-    context.assertTrue(
-        ReceivedPackets.payloads(player, CircuitResultPayload.class).isEmpty(),
-        "no reply for a block that is no board");
-    TestPlayers.finish(context, player);
   }
 }

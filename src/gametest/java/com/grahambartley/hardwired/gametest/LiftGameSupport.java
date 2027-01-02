@@ -18,6 +18,7 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
+import com.grahambartley.shared.gametest.TestPlayerItems;
 import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
@@ -25,12 +26,20 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.enums.DoubleBlockHalf;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 final class LiftGameSupport {
 
@@ -57,12 +66,6 @@ final class LiftGameSupport {
   static final int SIX_BLOCK_RIDE_TICKS = 74;
   static final int AFTER_RIDE_TICKS = 25;
   static final int RIDE_TICK_LIMIT = 300;
-  static final int DRY_RIDE_TICK = 30;
-  static final int DRY_LANDED_TICKS = 220;
-  static final int HALF_SPEED_TICK_SLACK = 2;
-  static final int EMPTIED_INTO_RIDE_TICKS = 20;
-  static final int TICKS_PAST_BURN_BEAT = 2;
-  static final int STOP_AFTER_EMPTY_TICKS = 3;
   static final Identifier GOING_UP = Identifier.of(Hardwired.MOD_ID, "going_up");
   static final BlockPos CELL = new BlockPos(PILLAR_X, FLOOR_Y + 1, 2);
   static final BlockPos HEAD = new BlockPos(COLUMN_X, HEAD_Y, COLUMN_Z);
@@ -142,10 +145,6 @@ final class LiftGameSupport {
     return context.getBlockState(gate(level)).get(LiftFloorBlock.OPEN);
   }
 
-  static double carLevel(TestContext context, LiftCarEntity car) {
-    return car.run().level() - context.getAbsolutePos(BlockPos.ORIGIN).getY();
-  }
-
   static void expectInCar(TestContext context, ServerPlayerEntity rider, int level, String name) {
     BlockPos spot = context.getAbsolutePos(inCar(level));
     context.assertTrue(rider.getBlockPos().equals(spot), name + " at " + rider.getBlockPos());
@@ -207,5 +206,41 @@ final class LiftGameSupport {
     BlockPos first = gate(level);
     return List.of(first, first.up(), first.south(), first.south().up()).stream()
         .allMatch(cell -> context.getBlockState(cell).get(LiftFloorBlock.OPEN) == open);
+  }
+
+  static void placeByHand(TestContext context, Block block, BlockPos pos, BlockPos standing) {
+    BlockPos absolute = context.getAbsolutePos(pos);
+    ServerPlayerEntity player = TestPlayers.join(context, TestPlayerSpec.at(standing).creative());
+    ItemStack stack = new ItemStack(block);
+    TestPlayerItems.hold(player, stack);
+    BlockHitResult hit =
+        new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
+    ActionResult result =
+        ((BlockItem) stack.getItem())
+            .place(new ItemPlacementContext(player, Hand.MAIN_HAND, stack, hit));
+    context.assertTrue(result.isAccepted(), "placed: " + result);
+    TestPlayers.leave(player);
+  }
+
+  static void expectCells(TestContext context, Block block, BlockPos placed, int expected) {
+    int cells = 0;
+    for (BlockPos cell : BlockPos.iterate(placed.add(-1, 0, -1), placed.add(1, 1, 1))) {
+      if (context.getBlockState(cell).isOf(block)) {
+        cells++;
+      }
+    }
+    context.assertEquals(expected, cells, "cells of " + block);
+  }
+
+  static void expectOneDropped(TestContext context, Block block) {
+    int dropped =
+        context
+            .getWorld()
+            .getEntitiesByClass(ItemEntity.class, context.getTestBox(), item -> true)
+            .stream()
+            .filter(item -> item.getStack().isOf(block.asItem()))
+            .mapToInt(item -> item.getStack().getCount())
+            .sum();
+    context.assertEquals(dropped, 1, "items dropped by " + block);
   }
 }

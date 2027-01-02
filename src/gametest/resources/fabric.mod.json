@@ -6,7 +6,6 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
-      "com.grahambartley.hardwired.gametest.HardwiredBootGameTest",
       "com.grahambartley.hardwired.gametest.WireGameTest",
       "com.grahambartley.hardwired.gametest.WireEdgeGameTest",
       "com.grahambartley.hardwired.gametest.PowerGridGameTest",

@@ -1,30 +1,22 @@
 package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.LiftGameSupport.*;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectCells;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectOneDropped;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.placeByHand;
 
 import com.grahambartley.hardwired.lift.LiftCarEntity;
 import com.grahambartley.hardwired.lift.LiftCarWalls;
 import com.grahambartley.hardwired.lift.LiftShaft;
 import com.grahambartley.hardwired.registry.ModBlocks;
-import com.grahambartley.shared.gametest.TestPlayerItems;
-import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.MovementType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
@@ -76,16 +68,7 @@ public class LiftGateGameTest implements FabricGameTest {
         2,
         () -> {
           context.expectBlock(Blocks.AIR, gate(MIDDLE));
-          ServerWorld world = context.getWorld();
-          Item gateItem = ModBlocks.LIFT_FLOOR.asItem();
-          int dropped =
-              world
-                  .getEntitiesByClass(ItemEntity.class, context.getTestBox(), item -> true)
-                  .stream()
-                  .filter(item -> item.getStack().isOf(gateItem))
-                  .mapToInt(item -> item.getStack().getCount())
-                  .sum();
-          context.assertEquals(dropped, 1, "gate items dropped");
+          expectOneDropped(context, ModBlocks.LIFT_FLOOR);
           context.complete();
         });
   }
@@ -158,56 +141,22 @@ public class LiftGateGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void breakingOneCellTakesTheWholeWideGateAndDropsOneItem(TestContext context) {
-    placeWideGate(context, MIDDLE);
-    context.getWorld().breakBlock(context.getAbsolutePos(gate(MIDDLE).south().up()), true);
-    context.runAtTick(
+  @GameTest(templateName = SHAFT, batchId = BATCH)
+  public void aWideGateIsPlacedAndBrokenAsOneBlock(TestContext context) {
+    BlockPos placed = new BlockPos(COLUMN_X, 1, 1);
+    for (int x = -1; x <= 2; x++) {
+      context.setBlockState(placed.down().east(x), Blocks.STONE);
+    }
+    placeByHand(context, ModBlocks.LARGE_LIFT_FLOOR, placed, placed.north());
+    expectCells(context, ModBlocks.LARGE_LIFT_FLOOR, placed, 4);
+    context.getWorld().breakBlock(context.getAbsolutePos(placed.up()), true);
+    context.waitAndRun(
         2,
         () -> {
-          context.expectBlock(Blocks.AIR, gate(MIDDLE));
-          context.expectBlock(Blocks.AIR, gate(MIDDLE).up());
-          context.expectBlock(Blocks.AIR, gate(MIDDLE).south());
-          Item wide = ModBlocks.LARGE_LIFT_FLOOR.asItem();
-          int dropped =
-              context
-                  .getWorld()
-                  .getEntitiesByClass(ItemEntity.class, context.getTestBox(), item -> true)
-                  .stream()
-                  .filter(item -> item.getStack().isOf(wide))
-                  .mapToInt(item -> item.getStack().getCount())
-                  .sum();
-          context.assertEquals(dropped, 1, "wide gate items dropped");
+          expectCells(context, ModBlocks.LARGE_LIFT_FLOOR, placed, 0);
+          expectOneDropped(context, ModBlocks.LARGE_LIFT_FLOOR);
           context.complete();
         });
-  }
-
-  @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void placingAWideGateFillsFourCells(TestContext context) {
-    BlockPos placed = new BlockPos(COLUMN_X, 1, 1);
-    context.setBlockState(placed.down(), Blocks.STONE);
-    context.setBlockState(placed.down().east(), Blocks.STONE);
-    context.setBlockState(placed.down().west(), Blocks.STONE);
-    context.setBlockState(placed.down().east(2), Blocks.STONE);
-    BlockPos absolute = context.getAbsolutePos(placed);
-    ServerPlayerEntity player =
-        TestPlayers.join(context, TestPlayerSpec.at(placed.north()).creative());
-    ItemStack stack = new ItemStack(ModBlocks.LARGE_LIFT_FLOOR);
-    TestPlayerItems.hold(player, stack);
-    BlockHitResult hit =
-        new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
-    ActionResult result =
-        ((BlockItem) stack.getItem())
-            .place(new ItemPlacementContext(player, Hand.MAIN_HAND, stack, hit));
-    context.assertTrue(result.isAccepted(), "placed: " + result);
-    int cells = 0;
-    for (BlockPos cell : BlockPos.iterate(placed.add(-1, 0, -1), placed.add(1, 1, 1))) {
-      if (context.getBlockState(cell).isOf(ModBlocks.LARGE_LIFT_FLOOR)) {
-        cells++;
-      }
-    }
-    context.assertEquals(4, cells, "four cells");
-    context.complete();
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)

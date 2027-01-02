@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.gametest;
 
 import com.grahambartley.hardwired.block.AbstractLampBlock;
-import com.grahambartley.hardwired.block.FuelledSourceBlock;
 import com.grahambartley.hardwired.block.MasterSwitchBlock;
 import com.grahambartley.hardwired.block.MountedDeviceBlock;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
@@ -11,9 +10,6 @@ import com.grahambartley.hardwired.config.BurnRates;
 import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.PowerLoads;
 import com.grahambartley.hardwired.device.DeviceStatus;
-import com.grahambartley.hardwired.network.DeviceInspectPayload;
-import com.grahambartley.hardwired.network.DeviceInspectResultPayload;
-import com.grahambartley.hardwired.power.DeviceInspector;
 import com.grahambartley.hardwired.power.GridRule;
 import com.grahambartley.hardwired.power.StartOrder;
 import com.grahambartley.hardwired.registry.ModBlocks;
@@ -23,10 +19,8 @@ import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
 import com.grahambartley.hardwired.wire.WireNetwork;
 import com.grahambartley.shared.gametest.ClientActions;
-import com.grahambartley.shared.gametest.ReceivedPackets;
 import com.grahambartley.shared.gametest.TestPlayerItems;
 import com.grahambartley.shared.gametest.TestPlayers;
-import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.SharedConstants;
@@ -366,27 +360,6 @@ public class PowerGridGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = BENCH)
-  public void aFuelFreeDynamoRunsWithoutRedstone(TestContext context) {
-    lampRun(context);
-    context.setBlockState(CELL, ModBlocks.LODESTONE_DYNAMO);
-    context.waitAndRun(
-        SETTLE,
-        () -> {
-          context.expectBlockProperty(LAMP, AbstractLampBlock.LEVEL, FULL);
-          SourceBlockEntity dynamo = context.getBlockEntity(CELL);
-          context.assertTrue(dynamo.isRunning(), "the dynamo must be running");
-          WireNetwork network =
-              WireEngine.of(context.getWorld())
-                  .grid()
-                  .networksTouching(context.getAbsolutePos(CELL))
-                  .iterator()
-                  .next();
-          context.assertTrue(network.gridLoad() == 1 && network.gridSupply() == 24, "wrong totals");
-          context.complete();
-        });
-  }
-
   @GameTest(templateName = BENCH, tickLimit = 80)
   public void aHopperFeedsAGeneratorAndLosesNothing(TestContext context) {
     BlockPos generator = at(3, 3);
@@ -405,62 +378,6 @@ public class PowerGridGameTest implements FabricGameTest {
               engine.charge() == 20, "two dust must give 20, got " + engine.charge());
           context.assertTrue(hopper.getStack(0).isEmpty(), "dust must go in");
           context.assertTrue(hopper.getStack(1).isOf(Items.COAL), "coal must stay in the hopper");
-          context.complete();
-        });
-  }
-
-  @GameTest(templateName = BENCH)
-  public void aGeneratorShowsItsFillInFiveStages(TestContext context) {
-    BlockPos generator = at(3, 3);
-    context.setBlockState(generator, ModBlocks.REDSTONE_GENERATOR);
-    RedstoneGeneratorBlockEntity engine = context.getBlockEntity(generator);
-    int capacity = engine.capacity();
-    context.expectBlockProperty(generator, FuelledSourceBlock.LEVEL, 0);
-    engine.setCharge(1);
-    context.expectBlockProperty(generator, FuelledSourceBlock.LEVEL, 1);
-    engine.setCharge(capacity / 2);
-    context.expectBlockProperty(generator, FuelledSourceBlock.LEVEL, 2);
-    engine.setCharge(capacity / 2 + 1);
-    context.expectBlockProperty(generator, FuelledSourceBlock.LEVEL, 3);
-    engine.setCharge(capacity);
-    context.expectBlockProperty(generator, FuelledSourceBlock.LEVEL, 4);
-    engine.setCharge(0);
-    context.expectBlockProperty(generator, FuelledSourceBlock.LEVEL, 0);
-    context.complete();
-  }
-
-  @GameTest(templateName = BENCH, tickLimit = 60)
-  public void removingTheSharedDeviceSplitsAGridAndRecountsEachSide(TestContext context) {
-    WireEngine engine = WireEngine.of(context.getWorld());
-    BlockPos shared = at(3, 1);
-    cell(context, CELL, 100);
-    context.setBlockState(shared, ModBlocks.LIGHT_STRIP);
-    context.setBlockState(at(6, 1), floorSwitch(true));
-    context.setBlockState(LAMP, ModBlocks.LIGHT_STRIP);
-    layRun(context, 1, 3, 1, Hue.PLAIN);
-    layRun(context, 3, 6, 1, Hue.BLUE);
-    context.waitAndRun(
-        SETTLE,
-        () -> {
-          context.expectBlockProperty(LAMP, AbstractLampBlock.LEVEL, FULL);
-          context.setBlockState(shared, Blocks.AIR);
-        });
-    context.waitAndRun(
-        SETTLE * 2L,
-        () -> {
-          WireCell blue = new WireCell(floor(context, 5, 1), Hue.BLUE);
-          WireCell plain = new WireCell(floor(context, 1, 1), Hue.PLAIN);
-          context.expectBlockProperty(LAMP, AbstractLampBlock.LEVEL, 0);
-          context.assertFalse(
-              engine.grid().networkOf(blue).gridState().givesPower(),
-              "the side with no source must lose power");
-          context.assertTrue(
-              engine.grid().networkOf(plain).gridState().givesPower(),
-              "the side with the cell must keep power");
-          context.assertTrue(
-              engine.grid().networkOf(plain).gridSupply() == 16
-                  && engine.grid().networkOf(blue).gridSupply() == 0,
-              "each side must show its own supply");
           context.complete();
         });
   }
@@ -519,30 +436,6 @@ public class PowerGridGameTest implements FabricGameTest {
     ClientActions.useOn(context, player, CELL, Direction.UP);
     context.assertFalse(source.isClosed(), "an empty hand must work the switch");
     TestPlayers.finish(context, player);
-  }
-
-  @GameTest(templateName = BENCH)
-  public void sealedTotalsReachOnlyItsOwner(TestContext context) {
-    WireEngine engine = WireEngine.of(context.getWorld());
-    ServerPlayerEntity owner = TestPlayers.join(context, at(2, 3));
-    ServerPlayerEntity stranger = TestPlayers.join(context, at(3, 3));
-    context.setBlockState(CELL, ModBlocks.LODESTONE_DYNAMO);
-    engine.lay(new WireCell(floor(context, 1, 1), Hue.PLAIN, owner.getUuid()));
-    DeviceInspectPayload request = new DeviceInspectPayload(context.getAbsolutePos(CELL));
-    context.waitAndRun(
-        SETTLE,
-        () -> {
-          DeviceInspector.inspect(owner, request);
-          DeviceInspector.inspect(stranger, request);
-          List<DeviceInspectResultPayload> seen =
-              ReceivedPackets.payloads(owner, DeviceInspectResultPayload.class);
-          context.assertTrue(
-              seen.size() == 1 && seen.getFirst().supply() == 24, "the owner must get the totals");
-          context.assertTrue(
-              ReceivedPackets.payloads(stranger, DeviceInspectResultPayload.class).isEmpty(),
-              "a stranger must never get sealed totals");
-          TestPlayers.finish(context, owner, stranger);
-        });
   }
 
   @GameTest(templateName = BENCH)

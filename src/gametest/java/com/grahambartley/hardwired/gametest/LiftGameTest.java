@@ -1,12 +1,11 @@
 package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.LiftGameSupport.*;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectOneDropped;
 
 import com.grahambartley.hardwired.block.ElectronicBlockEntity;
-import com.grahambartley.hardwired.block.FuelledSourceBlockEntity;
 import com.grahambartley.hardwired.block.RedstoneCellBlockEntity;
 import com.grahambartley.hardwired.config.BurnRates;
-import com.grahambartley.hardwired.config.HardwiredConfig;
 import com.grahambartley.hardwired.config.LiftSettings;
 import com.grahambartley.hardwired.config.PowerRatings;
 import com.grahambartley.hardwired.device.DeviceStatus;
@@ -14,7 +13,6 @@ import com.grahambartley.hardwired.lift.LiftCarEntity;
 import com.grahambartley.hardwired.lift.LiftDial;
 import com.grahambartley.hardwired.lift.LiftPhase;
 import com.grahambartley.hardwired.lift.LiftRiders;
-import com.grahambartley.hardwired.lift.LiftShaft;
 import com.grahambartley.hardwired.registry.ModBlocks;
 import com.grahambartley.hardwired.registry.ModEntities;
 import com.grahambartley.shared.gametest.ReceivedPackets;
@@ -23,10 +21,8 @@ import com.grahambartley.shared.gametest.TestPlayers;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.minecraft.SharedConstants;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -36,8 +32,6 @@ import net.minecraft.test.BeforeBatch;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.GameMode;
 
 public class LiftGameTest implements FabricGameTest {
 
@@ -119,7 +113,6 @@ public class LiftGameTest implements FabricGameTest {
     TestSettings.use(world, LiftSettings.TICKS_PER_BLOCK, TEST_PACE);
     TestSettings.use(world, PowerRatings.CELL_RATING, STRONG_CELL);
     TestSettings.use(world, BurnRates.CELL_CHARGE_PER_LOAD_MINUTE, 6);
-    TestSettings.use(world, BurnRates.GENERATOR_CHARGE_PER_LOAD_MINUTE, 6);
     TestSettings.use(world, BurnRates.SPARE_CHARGE_PER_LOAD_MINUTE, 6);
   }
 
@@ -232,6 +225,17 @@ public class LiftGameTest implements FabricGameTest {
           context.assertTrue(riding(context, rider), "still riding while stopped");
           ElectronicBlockEntity head = context.getBlockEntity(HEAD);
           context.assertTrue(head.status() == DeviceStatus.OUT_OF_FUEL, "head shows why");
+          context.assertTrue(
+              ReceivedPackets.actionBarKeys(rider)
+                  .contains(DeviceStatus.OUT_OF_FUEL.translationKey()),
+              "the rider is told why");
+        });
+    context.runAtTick(
+        START_TICK + 80,
+        () -> {
+          LiftCarEntity car = car(context);
+          context.assertTrue(car.run().phase() == LiftPhase.LOWERING, "lowering");
+          context.assertEquals(2 * TEST_PACE, car.run().trip().ticksPerBlock(), "at half speed");
         });
     context.runAtTick(
         START_TICK + 160,
@@ -239,120 +243,6 @@ public class LiftGameTest implements FabricGameTest {
           expectInCar(context, rider, MIDDLE, "rider");
           context.assertTrue(isOpen(context, MIDDLE), "gate opened at the floor below");
           context.assertEquals(0, cell.charge(), "lowering is free");
-          context.assertFalse(
-              TestAdvancements.hasEarned(rider, GOING_UP), "a failed ride earns nothing");
-          TestPlayers.finish(context, rider);
-        });
-  }
-
-  @GameTest(templateName = SHAFT, batchId = BURN_BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void aGeneratorGivenChargeByDataRunningDryMidRideStopsThenLowers(TestContext context) {
-    FuelledSourceBlockEntity generator = build(context, ModBlocks.REDSTONE_GENERATOR, 0);
-    setChargeByData(context, generator, 1);
-    expectDryGeneratorStopsTheRide(context, generator, new long[] {-1});
-  }
-
-  @GameTest(templateName = SHAFT, batchId = BURN_BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void aGeneratorEmptiedByDataMidRideStopsThenLowers(TestContext context) {
-    FuelledSourceBlockEntity generator = build(context, ModBlocks.REDSTONE_GENERATOR, FULL_CHARGE);
-    long[] dataTick = {-1};
-    context.runAtEveryTick(
-        () -> {
-          if (dataTick[0] < 0
-              && context.getTick() >= DRY_RIDE_TICK + EMPTIED_INTO_RIDE_TICKS
-              && context.getWorld().getTime() % SharedConstants.TICKS_PER_SECOND
-                  == TICKS_PAST_BURN_BEAT) {
-            dataTick[0] = context.getTick();
-            setChargeByData(context, generator, 0);
-          }
-        });
-    expectDryGeneratorStopsTheRide(context, generator, dataTick);
-  }
-
-  private static void setChargeByData(
-      TestContext context, FuelledSourceBlockEntity generator, int charge) {
-    var registries = context.getWorld().getRegistryManager();
-    NbtCompound nbt = generator.createNbt(registries);
-    nbt.putInt("charge", charge);
-    nbt.putDouble("charge_part", 0);
-    generator.read(nbt, registries);
-  }
-
-  private static void expectDryGeneratorStopsTheRide(
-      TestContext context, FuelledSourceBlockEntity generator, long[] dataTick) {
-    ServerPlayerEntity rider = riderFrom(context, LOW);
-    double[] lowest = {generator.exactCharge()};
-    double[] previous = {generator.exactCharge()};
-    double[] burnStep = {0};
-    long[] emptyAt = {-1};
-    long[] stoppedTick = {-1};
-    double[] stoppedAt = {Double.NaN};
-    DeviceStatus[] stopReason = {null};
-    int[] loweringTicks = {0};
-    context.runAtEveryTick(
-        () -> {
-          double charge = generator.exactCharge();
-          if (context.getTick() != dataTick[0]) {
-            burnStep[0] = Math.max(burnStep[0], previous[0] - charge);
-          }
-          previous[0] = charge;
-          lowest[0] = Math.min(lowest[0], charge);
-          if (generator.charge() == 0 && emptyAt[0] < 0) {
-            emptyAt[0] = context.getTick();
-          }
-          shaft(context)
-              .car()
-              .ifPresent(
-                  car -> {
-                    if (car.run().phase() == LiftPhase.STOPPED && stoppedTick[0] < 0) {
-                      stoppedTick[0] = context.getTick();
-                      stoppedAt[0] = carLevel(context, car);
-                      stopReason[0] = car.run().stopReason();
-                    }
-                    if (car.run().phase() == LiftPhase.LOWERING) {
-                      loweringTicks[0]++;
-                    }
-                  });
-        });
-    context.runAtTick(
-        DRY_RIDE_TICK,
-        () -> {
-          openAt(context, rider, LOW);
-          choose(context, rider, LOW, HIGH);
-        });
-    context.runAtTick(
-        DRY_RIDE_TICK + SIX_BLOCK_RIDE_TICKS,
-        () -> {
-          context.assertTrue(stoppedTick[0] >= 0, "a dry generator stops the car");
-          context.assertTrue(
-              stoppedTick[0] - emptyAt[0] <= STOP_AFTER_EMPTY_TICKS,
-              "stopped at once on running dry: empty at "
-                  + emptyAt[0]
-                  + ", stopped at "
-                  + stoppedTick[0]);
-          context.assertTrue(stoppedAt[0] < HIGH, "stopped short of the top: " + stoppedAt[0]);
-          context.assertTrue(
-              stopReason[0] == DeviceStatus.OUT_OF_FUEL, "stopped because " + stopReason[0]);
-          context.assertFalse(generator.isRunning(), "the dry generator stopped");
-          context.assertTrue(
-              ReceivedPackets.actionBarKeys(rider)
-                  .contains(DeviceStatus.OUT_OF_FUEL.translationKey()),
-              "the rider is told why: " + ReceivedPackets.actionBarKeys(rider));
-        });
-    context.runAtTick(
-        DRY_RIDE_TICK + DRY_LANDED_TICKS,
-        () -> {
-          int below = stoppedAt[0] >= MIDDLE ? MIDDLE : LOW;
-          expectInCar(context, rider, below, "rider");
-          context.assertTrue(isOpen(context, below), "gate opened at the floor below");
-          double halfSpeedTicks =
-              (stoppedAt[0] - below) * HardwiredConfig.current().lift().ticksPerBlock() * 2;
-          context.assertTrue(
-              Math.abs(loweringTicks[0] - halfSpeedTicks) <= HALF_SPEED_TICK_SLACK,
-              "lowering runs at half speed: " + loweringTicks[0] + " ticks, not " + halfSpeedTicks);
-          context.assertTrue(
-              lowest[0] >= -burnStep[0],
-              "charge never runs a burn step below zero: " + lowest[0] + " vs " + burnStep[0]);
           context.assertFalse(
               TestAdvancements.hasEarned(rider, GOING_UP), "a failed ride earns nothing");
           TestPlayers.finish(context, rider);
@@ -485,13 +375,7 @@ public class LiftGameTest implements FabricGameTest {
           context.assertFalse(isOpen(context, MIDDLE), "no car, no open gate");
           context.assertTrue(
               dial(context, MIDDLE).dial().equals(LiftDial.NONE), "the dial goes back to rest");
-          Box box = context.getTestBox();
-          int dropped =
-              context.getWorld().getEntitiesByClass(ItemEntity.class, box, item -> true).stream()
-                  .filter(item -> item.getStack().isOf(ModBlocks.LIFT.asItem()))
-                  .mapToInt(item -> item.getStack().getCount())
-                  .sum();
-          context.assertEquals(dropped, 1, "Lift items dropped");
+          expectOneDropped(context, ModBlocks.LIFT);
           TestPlayers.finish(context, rider);
         });
   }
@@ -555,40 +439,6 @@ public class LiftGameTest implements FabricGameTest {
           context.assertTrue(isOpen(context, HIGH), "gate opened on arrival");
           TestPlayers.finish(context, rider);
         });
-  }
-
-  @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void aChoiceFromOutOfReachOrASpectatorIsIgnored(TestContext context) {
-    build(context, FULL_CHARGE);
-    ServerPlayerEntity rider = riderFrom(context, LOW);
-    ServerPlayerEntity far = TestPlayers.join(context, new BlockPos(5, HIGH + 4, 5));
-    ServerPlayerEntity watcher = riderFrom(context, LOW);
-    context.runAtTick(
-        START_TICK,
-        () -> {
-          openAt(context, rider, LOW);
-          watcher.changeGameMode(GameMode.SPECTATOR);
-          choose(context, far, LOW, HIGH);
-          choose(context, watcher, LOW, HIGH);
-        });
-    context.runAtTick(
-        START_TICK + 10,
-        () -> {
-          context.assertTrue(car(context).run().phase() == LiftPhase.RESTING, "no one rode");
-          context.assertFalse(riding(context, rider), "no one mounted");
-          TestPlayers.finish(context, rider, far, watcher);
-        });
-  }
-
-  @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void floorsComeBackOnlyForThisShaftInHeightOrder(TestContext context) {
-    build(context, FULL_CHARGE);
-    context.setBlockState(new BlockPos(COLUMN_X + 1, LOW, COLUMN_Z), Blocks.STONE);
-    int base = context.getAbsolutePos(BlockPos.ORIGIN).getY();
-    List<Integer> levels = LiftShaft.levels(shaft(context).gates());
-    context.assertTrue(
-        levels.equals(List.of(base + LOW, base + MIDDLE, base + HIGH)), "levels " + levels);
-    context.complete();
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)

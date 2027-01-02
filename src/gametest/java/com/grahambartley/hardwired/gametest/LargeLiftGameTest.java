@@ -1,6 +1,9 @@
 package com.grahambartley.hardwired.gametest;
 
 import static com.grahambartley.hardwired.gametest.LiftGameSupport.*;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectCells;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.expectOneDropped;
+import static com.grahambartley.hardwired.gametest.LiftGameSupport.placeByHand;
 
 import com.grahambartley.hardwired.block.LargeLiftBlock;
 import com.grahambartley.hardwired.block.LiftFloorBlock;
@@ -14,27 +17,16 @@ import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireCell;
 import com.grahambartley.hardwired.wire.WireEngine;
 import com.grahambartley.hardwired.wire.WireFace;
-import com.grahambartley.shared.gametest.TestPlayerItems;
-import com.grahambartley.shared.gametest.TestPlayerSpec;
 import com.grahambartley.shared.gametest.TestPlayers;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.enums.DoubleBlockHalf;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 
 public class LargeLiftGameTest implements FabricGameTest {
 
@@ -96,30 +88,6 @@ public class LargeLiftGameTest implements FabricGameTest {
   }
 
   @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void breakingOneCellTakesTheWholeLargeLiftAndDropsOneItem(TestContext context) {
-    growToLarge(context);
-    context.getWorld().breakBlock(context.getAbsolutePos(LiftCorner.SOUTH_EAST.cell(HEAD)), true);
-    context.runAtTick(
-        2,
-        () -> {
-          for (LiftCorner corner : LiftCorner.values()) {
-            context.expectBlock(Blocks.AIR, corner.cell(HEAD));
-          }
-          Item large = ModBlocks.LARGE_LIFT.asItem();
-          int dropped =
-              context
-                  .getWorld()
-                  .getEntitiesByClass(ItemEntity.class, context.getTestBox(), item -> true)
-                  .stream()
-                  .filter(item -> item.getStack().isOf(large))
-                  .mapToInt(item -> item.getStack().getCount())
-                  .sum();
-          context.assertEquals(dropped, 1, "large lift items dropped");
-          context.complete();
-        });
-  }
-
-  @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
   public void wireOnAnyLargeLiftCellServesItsGates(TestContext context) {
     build(context, FULL_CHARGE);
     growToLarge(context);
@@ -173,33 +141,23 @@ public class LargeLiftGameTest implements FabricGameTest {
         });
   }
 
-  @GameTest(templateName = SHAFT, batchId = BATCH, tickLimit = RIDE_TICK_LIMIT)
-  public void placingALargeLiftFillsFourCellsFacingOut(TestContext context) {
-    BlockPos placed = new BlockPos(COLUMN_X, HEAD_Y, COLUMN_Z);
-    BlockPos absolute = context.getAbsolutePos(placed);
-    ServerPlayerEntity player =
-        TestPlayers.join(context, TestPlayerSpec.at(placed.north(2)).creative());
-    ItemStack stack = new ItemStack(ModBlocks.LARGE_LIFT);
-    TestPlayerItems.hold(player, stack);
-    BlockHitResult hit =
-        new BlockHitResult(Vec3d.ofCenter(absolute), Direction.UP, absolute, false);
-    ActionResult result =
-        ((BlockItem) stack.getItem())
-            .place(new ItemPlacementContext(player, Hand.MAIN_HAND, stack, hit));
-    context.assertTrue(result.isAccepted(), "placed: " + result);
-    int cells = 0;
-    for (BlockPos cell : BlockPos.iterate(placed.add(-1, 0, -1), placed.add(1, 0, 1))) {
-      if (context.getBlockState(cell).isOf(ModBlocks.LARGE_LIFT)) {
-        cells++;
-      }
-    }
-    context.assertEquals(4, cells, "four cells");
+  @GameTest(templateName = SHAFT, batchId = BATCH)
+  public void aLargeLiftIsPlacedAndBrokenAsOneBlock(TestContext context) {
+    placeByHand(context, ModBlocks.LARGE_LIFT, HEAD, HEAD.north(2));
+    expectCells(context, ModBlocks.LARGE_LIFT, HEAD, 4);
     context.assertTrue(
-        context.getBlockState(placed).get(LargeLiftBlock.FACING) == Direction.NORTH,
+        context.getBlockState(HEAD).get(LargeLiftBlock.FACING) == Direction.NORTH,
         "the near row faces the player");
     context.assertTrue(
-        context.getBlockState(placed.south()).get(LargeLiftBlock.FACING) == Direction.SOUTH,
+        context.getBlockState(HEAD.south()).get(LargeLiftBlock.FACING) == Direction.SOUTH,
         "the far row faces away");
-    context.complete();
+    context.getWorld().breakBlock(context.getAbsolutePos(HEAD.south()), true);
+    context.waitAndRun(
+        2,
+        () -> {
+          expectCells(context, ModBlocks.LARGE_LIFT, HEAD, 0);
+          expectOneDropped(context, ModBlocks.LARGE_LIFT);
+          context.complete();
+        });
   }
 }
