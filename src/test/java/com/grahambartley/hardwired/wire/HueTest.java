@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.wire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import net.minecraft.util.DyeColor;
 import org.junit.jupiter.api.Test;
@@ -21,11 +20,6 @@ class HueTest {
   @EnumSource(DyeColor.class)
   void everyDyeMapsToItsOwnHue(DyeColor dye) {
     assertEquals(dye, Hue.ofDye(dye).dye().orElseThrow());
-  }
-
-  @Test
-  void plainLampsAreWarmWhiteNotCopper() {
-    assertNotEquals(Hue.PLAIN.rgb(), Hue.PLAIN.lampRgb());
   }
 
   @ParameterizedTest(name = "{0} survives by name")

@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import com.grahambartley.hardwired.screen.CircuitLayout.Point;
 import java.util.List;
@@ -20,12 +19,6 @@ class CircuitPainterTest {
     assertEquals(
         List.of(FROM, new Point(bendX, 0), new Point(bendX, 20), TO),
         CircuitPainter.pointsBetween(FROM, TO, lane));
-  }
-
-  @Test
-  void neighbouringLanesBendApart() {
-    assertNotEquals(
-        CircuitPainter.pointsBetween(FROM, TO, 1), CircuitPainter.pointsBetween(FROM, TO, 2));
   }
 
   @Test

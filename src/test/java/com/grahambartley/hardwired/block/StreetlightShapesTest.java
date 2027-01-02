@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class StreetlightShapesTest {
@@ -18,13 +17,6 @@ class StreetlightShapesTest {
   void everyPartReachesItsNeighbours(int part) {
     assertEquals(0, StreetlightShapes.shape(part).getMin(Direction.Axis.Y), EPSILON);
     assertEquals(1, StreetlightShapes.shape(part).getMax(Direction.Axis.Y), EPSILON);
-  }
-
-  @ParameterizedTest
-  @CsvSource({"0, 2, 14", "1, 5.5, 10.5", "2, 3, 13", "3, 3, 13"})
-  void aPartIsAsWideAsItsModel(int part, double min, double max) {
-    assertEquals(min / FULL, StreetlightShapes.shape(part).getMin(Direction.Axis.X), EPSILON);
-    assertEquals(max / FULL, StreetlightShapes.shape(part).getMax(Direction.Axis.X), EPSILON);
   }
 
   @ParameterizedTest

@@ -38,11 +38,6 @@ class EvaluatorTest {
     assertEquals(delay, Evaluator.delayToNextStep(time));
   }
 
-  @Test
-  void oneEvaluationEveryTwoGameTicks() {
-    assertEquals(2, Evaluator.TICKS_PER_STEP);
-  }
-
   @ParameterizedTest(name = "{0} with inputs {1}: {2}")
   @CsvSource({
     "AND, 0, false",

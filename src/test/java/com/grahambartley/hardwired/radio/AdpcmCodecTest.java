@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -75,10 +76,9 @@ class AdpcmCodecTest {
     assertEquals(bytes, AdpcmCodec.frameBytes(samples));
   }
 
-  @ParameterizedTest(name = "empty input {0}")
-  @ValueSource(ints = {0})
-  void nothingEncodesToNothing(int samples) {
-    assertArrayEquals(new byte[0], new AdpcmCodec().encode(new short[samples]));
+  @Test
+  void nothingEncodesToNothing() {
+    assertArrayEquals(new byte[0], new AdpcmCodec().encode(new short[0]));
   }
 
   @ParameterizedTest(name = "extreme level {0}")

@@ -3,10 +3,7 @@ package com.grahambartley.hardwired.network;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.grahambartley.hardwired.MinecraftBootstrap;
-import io.netty.buffer.Unpooled;
 import java.util.stream.Stream;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
@@ -30,8 +27,6 @@ class PhoneSaidPayloadTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("lines")
   void aLineSurvivesTheWire(PhoneSaidPayload payload) {
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), DynamicRegistryManager.EMPTY);
-    PhoneSaidPayload.CODEC.encode(buffer, payload);
-    assertEquals(payload, PhoneSaidPayload.CODEC.decode(buffer));
+    assertEquals(payload, PayloadWire.roundTrip(PhoneSaidPayload.CODEC, payload));
   }
 }

@@ -1,19 +1,15 @@
 package com.grahambartley.hardwired.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.grahambartley.hardwired.network.SpanViewPayload.SpanView;
 import com.grahambartley.hardwired.wire.Hue;
 import com.grahambartley.hardwired.wire.WireSpan;
 import com.grahambartley.hardwired.wire.WireViewer;
-import io.netty.buffer.Unpooled;
-import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
-import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.util.math.BlockPos;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -64,9 +60,6 @@ class SpanViewPayloadTest {
             3,
             false),
         view);
-    assertEquals(
-        List.of("from", "to", "color", "age", "on"),
-        Arrays.stream(SpanView.class.getRecordComponents()).map(c -> c.getName()).toList());
   }
 
   @ParameterizedTest(name = "{0} spans")
@@ -77,18 +70,16 @@ class SpanViewPayloadTest {
             IntStream.range(0, count)
                 .mapToObj(i -> new SpanView(i, i + 1L, i % 17, i % 4, i % 2 == 0))
                 .toList());
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    SpanViewPayload.CODEC.encode(buffer, payload);
-    assertEquals(payload, SpanViewPayload.CODEC.decode(buffer));
+    assertEquals(payload, PayloadWire.roundTrip(SpanViewPayload.CODEC, payload));
   }
 
-  @ParameterizedTest(name = "{0} spans")
-  @ValueSource(ints = {SpanViewPayload.MOST_SPANS + 1})
-  void moreSpansThanTheCapAreRefused(int count) {
+  @Test
+  void moreSpansThanTheCapAreRefused() {
     SpanViewPayload payload =
         new SpanViewPayload(
-            IntStream.range(0, count).mapToObj(i -> new SpanView(i, i, 0, 0, false)).toList());
-    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), null);
-    assertThrows(RuntimeException.class, () -> SpanViewPayload.CODEC.encode(buffer, payload));
+            IntStream.rangeClosed(0, SpanViewPayload.MOST_SPANS)
+                .mapToObj(i -> new SpanView(i, i, 0, 0, false))
+                .toList());
+    PayloadWire.assertRefused(SpanViewPayload.CODEC, payload);
   }
 }

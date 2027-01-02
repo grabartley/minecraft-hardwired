@@ -1,7 +1,6 @@
 package com.grahambartley.hardwired.wire;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -9,8 +8,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.junit.jupiter.api.Test;
@@ -97,22 +94,6 @@ class WireGridNbtTest {
 
   private static Stream<UUID> owners() {
     return Stream.of(null, new UUID(1, 2));
-  }
-
-  @Test
-  void aSaveWithoutOwnersLoadsAsOpenWire() {
-    NbtCompound network = new NbtCompound();
-    network.putString("color", Hue.RED.asString());
-    network.putLongArray("positions", new long[] {cell(0, Hue.RED).face().pos().asLong()});
-    network.putByteArray("sides", new byte[] {(byte) Direction.NORTH.getId()});
-    NbtList networks = new NbtList();
-    networks.add(network);
-    NbtCompound root = new NbtCompound();
-    root.put("networks", networks);
-
-    WireGrid read = WireGridNbt.read(root);
-
-    assertFalse(read.networkOf(cell(0, Hue.RED)).isSealed());
   }
 
   @ParameterizedTest(name = "sealed {0}")

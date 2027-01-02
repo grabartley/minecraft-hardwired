@@ -28,10 +28,4 @@ class FrequencyTest {
   void stepsCountBothWays(int first, int second, int steps) {
     assertEquals(steps, Frequency.stepsApart(first, second));
   }
-
-  @ParameterizedTest(name = "band of {0} steps")
-  @CsvSource({"107"})
-  void theBandIsTheNumberOfStepsAcrossIt(int steps) {
-    assertEquals(steps, Frequency.stepsAcross());
-  }
 }

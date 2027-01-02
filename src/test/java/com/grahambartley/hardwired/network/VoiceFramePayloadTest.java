@@ -22,9 +22,7 @@ class VoiceFramePayloadTest {
       adpcm[bytes - 1] = 7;
     }
     VoiceFramePayload payload = new VoiceFramePayload(new BlockPos(1, 2, 3), adpcm);
-    RegistryByteBuf buf = new RegistryByteBuf(Unpooled.buffer(), null);
-    VoiceFramePayload.CODEC.encode(buf, payload);
-    VoiceFramePayload decoded = VoiceFramePayload.CODEC.decode(buf);
+    VoiceFramePayload decoded = PayloadWire.roundTrip(VoiceFramePayload.CODEC, payload);
     assertEquals(payload.desk(), decoded.desk());
     assertArrayEquals(adpcm, decoded.adpcm());
   }

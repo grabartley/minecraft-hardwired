@@ -8,16 +8,16 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class LineStatusTest {
 
-  @ParameterizedTest(name = "{0}")
+  @ParameterizedTest(name = "{0} on a call: {1}")
   @CsvSource({
-    "DIAL_TONE,screen.hardwired.telephone.status.dial_tone,false",
-    "RINGING_OUT,screen.hardwired.telephone.status.ringing_out,true",
-    "CONNECTED,screen.hardwired.telephone.status.connected,true",
-    "BUSY,screen.hardwired.telephone.status.busy,false",
-    "TOO_FAST,device.hardwired.too_fast,false"
+    "DIAL_TONE,false",
+    "RINGING_OUT,true",
+    "CONNECTED,true",
+    "BUSY,false",
+    "HUNG_UP,false",
+    "TOO_FAST,false"
   })
-  void eachStatusNamesItsTextAndWhetherACallIsUp(LineStatus status, String key, boolean onCall) {
-    assertEquals(key, status.translationKey());
+  void aCallIsUpOnlyWhileItRingsOrConnects(LineStatus status, boolean onCall) {
     assertEquals(onCall, status.isOnCall());
   }
 

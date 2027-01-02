@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.grahambartley.hardwired.network.PayloadWire;
 import com.grahambartley.hardwired.wire.Hue;
 import io.netty.buffer.Unpooled;
 import java.util.Collections;
@@ -35,10 +36,6 @@ class ControllerProgramTest {
             new Timeline(List.of(new TimelineStep(5, 8), new TimelineStep(0xFF, 1200)), 400)));
   }
 
-  private static RegistryByteBuf buffer() {
-    return new RegistryByteBuf(Unpooled.buffer(), DynamicRegistryManager.EMPTY);
-  }
-
   @ParameterizedTest
   @MethodSource("programs")
   void aProgramSurvivesTheSave(ControllerProgram program) {
@@ -49,14 +46,12 @@ class ControllerProgramTest {
   @ParameterizedTest
   @MethodSource("programs")
   void aProgramSurvivesTheWire(ControllerProgram program) {
-    RegistryByteBuf buffer = buffer();
-    ControllerProgram.PACKET_CODEC.encode(buffer, program);
-    assertEquals(program, ControllerProgram.PACKET_CODEC.decode(buffer));
+    assertEquals(program, PayloadWire.roundTrip(ControllerProgram.PACKET_CODEC, program));
   }
 
   @Test
   void anOversizedTimelineIsRefusedOnTheWire() {
-    RegistryByteBuf buffer = buffer();
+    RegistryByteBuf buffer = new RegistryByteBuf(Unpooled.buffer(), DynamicRegistryManager.EMPTY);
     new Oversized(Collections.nCopies(Timeline.MAX_STEPS + 1, new TimelineStep(1, 2)))
         .write(buffer);
     assertThrows(RuntimeException.class, () -> ControllerProgram.PACKET_CODEC.decode(buffer));
