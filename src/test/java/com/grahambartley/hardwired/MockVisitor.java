@@ -43,6 +43,7 @@ public final class MockVisitor {
   public final PowerGrids power = mock(PowerGrids.class);
   public final WireGrid grid = new WireGrid();
   private final MinecraftServer server = mock(MinecraftServer.class);
+  private boolean reachedACriterion;
 
   public MockVisitor() {
     player.networkHandler = mock(ServerPlayNetworkHandler.class);
@@ -51,6 +52,12 @@ public final class MockVisitor {
     when(player.getServer()).thenReturn(server);
     when(player.canModifyBlocks()).thenReturn(true);
     when(player.canInteractWithBlockAt(any(), anyDouble())).thenReturn(true);
+    when(player.getAdvancementTracker())
+        .thenAnswer(
+            call -> {
+              reachedACriterion = true;
+              return null;
+            });
     when(world.canPlayerModifyAt(any(), any())).thenReturn(true);
     when(world.getBlockState(any())).thenReturn(Blocks.AIR.getDefaultState());
     when(((WiredWorld) world).hardwired$wires()).thenReturn(engine);
@@ -80,6 +87,10 @@ public final class MockVisitor {
   public void place(BlockPos pos, BlockState state, BlockEntity entity) {
     when(world.getBlockState(pos)).thenReturn(state);
     when(world.getBlockEntity(pos)).thenReturn(entity);
+  }
+
+  public boolean reachedACriterion() {
+    return reachedACriterion;
   }
 
   public <T extends CustomPayload> List<T> received(Class<T> type) {

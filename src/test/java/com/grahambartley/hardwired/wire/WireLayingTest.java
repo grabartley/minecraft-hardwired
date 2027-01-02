@@ -1,6 +1,7 @@
 package com.grahambartley.hardwired.wire;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -10,7 +11,9 @@ import com.grahambartley.hardwired.MinecraftBootstrap;
 import com.grahambartley.hardwired.MockVisitor;
 import com.grahambartley.hardwired.registry.ModItems;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.block.Blocks;
+import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -68,5 +71,15 @@ class WireLayingTest {
     when(visitor.player.getEyePos()).thenReturn(Vec3d.ofCenter(FLOOR).add(distance, 0, 0));
     lay();
     verify(visitor.engine, times(laid)).layJoining(RED);
+  }
+
+  @Test
+  void hiddenWireOfTheHeldColourNeverDecidesWhichWireIsCut() {
+    WireCell blue = new WireCell(FACE, Hue.BLUE);
+    visitor.grid.add(new WireCell(FACE, Hue.RED, new UUID(1, 1)));
+    visitor.grid.add(blue);
+    when(visitor.player.getInventory()).thenReturn(mock(PlayerInventory.class));
+    WireLaying.remove(visitor.player, FACE);
+    verify(visitor.engine).cut(blue);
   }
 }

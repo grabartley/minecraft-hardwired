@@ -1,8 +1,18 @@
 package com.grahambartley.hardwired.block;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
+import com.grahambartley.hardwired.Hardwired;
 import com.grahambartley.hardwired.MinecraftBootstrap;
+import com.grahambartley.hardwired.MockVisitor;
+import com.grahambartley.hardwired.registry.ModBlocks;
+import java.util.List;
+import net.minecraft.block.BlockState;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -29,5 +39,26 @@ class AbstractLampBlockTest {
   @CsvSource({"100,100,7", "100,103,4", "100,107,0", "100,500,0"})
   void lampsChangeAtMostThreeTimesASecond(long last, long now, long wait) {
     assertEquals(wait, AbstractLampBlock.ticksUntilAllowed(last, now));
+  }
+
+  @ParameterizedTest(name = "lit by {0}: earns {1}")
+  @CsvSource({"wall_switch,true", "junction,false"})
+  void lightingALampCountsOnlyWithASwitchOnItsNetwork(String source, boolean earns) {
+    BlockPos lamp = new BlockPos(3, 64, 3);
+    BlockPos input = lamp.west(3);
+    MockVisitor witness = new MockVisitor().atTick(100);
+    AbstractLampBlock block = (AbstractLampBlock) ModBlocks.LIGHT_STRIP;
+    BlockState dark = block.getDefaultState();
+    witness.place(lamp, dark, new LampBlockEntity(lamp, dark));
+    witness.place(
+        input,
+        Registries.BLOCK.get(Identifier.of(Hardwired.MOD_ID, source)).getDefaultState(),
+        null);
+    when(witness.player.getPos()).thenReturn(Vec3d.ofCenter(lamp));
+    when(witness.world.getPlayers()).thenReturn(List.of(witness.player));
+    when(witness.engine.isLive(lamp)).thenReturn(true);
+    when(witness.engine.loadedOnNetwork(lamp)).thenReturn(List.of(input));
+    block.onWireChange(witness.world, lamp, dark);
+    assertEquals(earns, witness.reachedACriterion());
   }
 }
